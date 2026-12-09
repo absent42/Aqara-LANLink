@@ -261,6 +261,14 @@
         "scan_failure": {
             "title": "Cloud scan failed for {did}",
             "description": "The integration could not complete the scan: {message}. Re-run `aqara_lanlink.scan_device` when the cloud is reachable."
+        },
+        "user_overrides_error": {
+            "title": "Local Aqara overrides could not be loaded",
+            "description": "Some files in `{user_dir}` were skipped and their changes are not applied:\n\n{details}\n\nFix or remove the files, then restart Home Assistant. See the integration's overrides documentation (Local customisation)."
+        },
+        "shipped_overrides_modified": {
+            "title": "Edited Aqara overrides files will be lost on update",
+            "description": "These model overrides files inside the integration folder were edited on this install. Integration updates replace that folder, so the edits would be lost:\n\n{details}\n\nThe edits were copied to `{user_dir}`, where updates never touch them. Open each copy and delete the entries you did not write yourself, then update or reinstall the integration to restore the shipped files. This notice clears once the shipped files are unmodified."
         }
     }
 }

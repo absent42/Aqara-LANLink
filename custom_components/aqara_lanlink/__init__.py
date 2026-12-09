@@ -68,6 +68,7 @@ from .hub.cloud_client import (
 from .hub.coordinator import HubCoordinator
 from .hub.rearm import RearmManager
 from .hub.topology import classify_tunnel_host
+from .overrides_setup import async_setup_user_overrides
 from .ptz.controller import PtzController
 
 _LOGGER = logging.getLogger(__name__)
@@ -491,6 +492,7 @@ async def async_setup_entry(
 
     Steps:
         0. Load the local overlay and pre-warm the model registry.
+        0b. Apply local user overrides (once per process).
         1. Construct + start the HubCoordinator; wait for first checkin.
         1a. Wire AqaraCloudClient onto the coordinator for entity-level
             cloud calls (e.g. AqaraLight dynamic-effect run_sequence).
@@ -512,6 +514,11 @@ async def async_setup_entry(
     # subentry config flow do not block the event loop on import +
     # filesystem walk. Idempotent across multiple entries.
     await registry.async_ensure_discovered(hass)
+
+    # Step 0b: Apply local user overrides from /config/aqara_lanlink/overrides
+    # (once per process) and rescue edits made to shipped overrides.py files.
+    # Never raises for bad user files: they are skipped and reported in Repairs.
+    await async_setup_user_overrides(hass)
 
     # Step 1: Start the LANLink session coordinator.
     def _persist_endpoint(host: str, port: int) -> None:
