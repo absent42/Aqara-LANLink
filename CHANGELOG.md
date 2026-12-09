@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [0.5.4] - Unreleased
 
+### Added
+
+- Camera G350 (agl010): manual sleep toggle (rid `14.62.85`, the same setting the G5 Pro exposes) as a switch. Confirmed on two G350s: on stops the RTSP streams, off restores them (#11)
+
 ### Changed
 
 - Events: Button.ButtonEvent and Doorbell.ButtonEvent are exposed as event entities on any endpoint type, including Switch and Camera endpoints (e.g. G4 doorbells); the former button-event sensor moves from the `sensor` to the `event` domain, so automations using it must be updated (#8, thanks @copystring)
