@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Camera G350 (agl010): privacy mode switch (rid `14.62.85`, the same rid the G5 Pro exposes as "Camera sleep toggle"). Confirmed on a G350: on stops the RTSP streams and the Aqara app shows "The device is in Privacy Mode", off restores them (#11)
+- Camera G350 (agl010): privacy mode switch (rid `14.62.85`, the same rid the G5 Pro exposes as "Camera sleep toggle"). Confirmed on a G350: privacy on stops the RTSP streams and the Aqara app shows "The device is in Privacy Mode". On this camera each write flips privacy regardless of the value, so the switch state is only reliable while it matches the camera (#11)
 
 ### Changed
 
