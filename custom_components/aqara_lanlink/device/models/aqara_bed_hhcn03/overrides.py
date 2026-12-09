@@ -1,5 +1,6 @@
-"""Maintainer overrides for this model. Preserved across catalogue regen.
-Add entries here for V3 spec corrections, custom device_class, etc.
+"""Shipped overrides for this model, maintained in the integration repository.
+Replaced on every integration update: do not edit on a live install.
+For local changes see docs/overrides.md (Local customisation).
 """
 from custom_components.aqara_lanlink.device.settings import SettingSpec
 from custom_components.aqara_lanlink.device.traits import TraitSpec

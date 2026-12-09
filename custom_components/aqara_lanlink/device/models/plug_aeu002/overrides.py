@@ -1,5 +1,6 @@
-"""Maintainer overrides for this model. Preserved across catalogue regen.
-Add entries here for V3 spec corrections, custom device_class, etc.
+"""Shipped overrides for this model, maintained in the integration repository.
+Replaced on every integration update: do not edit on a live install.
+For local changes see docs/overrides.md (Local customisation).
 """
 # NOTE: do NOT run generate_catalogue.py on this model before v2 - it is not yet settings-aware and would wipe the data.json `settings` block.
 from custom_components.aqara_lanlink.device.settings import SettingSpec
