@@ -17,6 +17,13 @@ from custom_components.aqara_lanlink.entity import AqaraEntity
 from .conftest import make_device, make_hub, make_subentry
 
 
+def _info(info) -> dict:
+    """DeviceInfo as a plain dict. Older Home Assistant uses a TypedDict;
+    2026.12+ uses a dataclass whose mapping access is deprecated (and raises
+    outside an integration frame), so go through ``as_dict()`` there."""
+    return info.as_dict() if hasattr(info, "as_dict") else dict(info)
+
+
 def _switch_descriptor() -> SwitchDescriptor:
     return SwitchDescriptor(
         key="test_power",
@@ -39,7 +46,7 @@ def test_descriptor_mode_device_info_links_via_hub():
     subentry = make_subentry(did="dev-did-002")
     device = make_device([desc], subentry=subentry)
     entity = AqaraEntity(hub, device, subentry, desc)
-    info = entity._attr_device_info
+    info = _info(entity._attr_device_info)
     assert info["identifiers"] == {(DOMAIN, "dev-did-002")}
     assert info["manufacturer"] == "Aqara"
     # name shows the friendly display name (e.g. "T2 Color Bulb") on the
@@ -73,7 +80,7 @@ async def test_device_info_links_via_hub_device_id(hass):
     entity = AqaraEntity(hub, device, subentry, desc)
     entity.hass = hass
     entity.platform = MagicMock(config_entry=entry)
-    info = entity.device_info
+    info = _info(entity.device_info)
     assert info["via_device_id"] == hub_device.id
     assert "via_device" not in info
     assert info["identifiers"] == {(DOMAIN, "dev-did-002")}
@@ -101,7 +108,7 @@ async def test_device_info_registers_without_deprecated_via_device(hass):
     entity.hass = hass
     entity.platform = MagicMock(config_entry=entry)
     created = reg.async_get_or_create(
-        config_entry_id=entry.entry_id, **entity.device_info
+        config_entry_id=entry.entry_id, **_info(entity.device_info)
     )
     assert created.via_device_id == hub_device.id
 
@@ -113,9 +120,78 @@ def test_self_device_entity_has_no_hub_link():
     subentry = make_subentry(did="hub-did-001")
     device = make_device([desc], subentry=subentry)
     entity = AqaraEntity(hub, device, subentry, desc)
-    info = entity.device_info
+    info = _info(entity.device_info)
     assert "via_device" not in info
     assert "via_device_id" not in info
+
+
+# The via_device_id branch below runs on every pinned core by forcing the
+# feature flag on and stubbing the registry, so CI covers it even where
+# DeviceInfo has no via_device_id field.
+
+
+def _forced_via_id_entity(monkeypatch, registry, *, did="dev-did-002"):
+    monkeypatch.setattr(entity_module, "_SUPPORTS_VIA_DEVICE_ID", True)
+    monkeypatch.setattr(entity_module.dr, "async_get", lambda hass: registry)
+    desc = _switch_descriptor()
+    hub = make_hub(did="hub-did-001")
+    subentry = make_subentry(did=did)
+    device = make_device([desc], subentry=subentry)
+    entity = AqaraEntity(hub, device, subentry, desc)
+    entity.hass = MagicMock()
+    return entity
+
+
+def test_via_device_id_resolved_by_entry_scoped_lookup(monkeypatch):
+    registry = MagicMock(spec=["async_get_device_by_identifier"])
+    registry.async_get_device_by_identifier.return_value = MagicMock(id="hub-reg-id")
+    entity = _forced_via_id_entity(monkeypatch, registry)
+    assert "via_device" not in _info(entity._attr_device_info)
+    entity.platform = MagicMock(config_entry=MagicMock(entry_id="entry-1"))
+
+    info = _info(entity.device_info)
+
+    registry.async_get_device_by_identifier.assert_called_once_with(
+        (DOMAIN, "hub-did-001"), "entry-1",
+    )
+    assert info["via_device_id"] == "hub-reg-id"
+    assert "via_device" not in info
+    assert info["identifiers"] == {(DOMAIN, "dev-did-002")}
+
+
+def test_missing_hub_device_logs_once_and_returns_unlinked_info(
+    monkeypatch, caplog,
+):
+    registry = MagicMock(spec=["async_get_device_by_identifier"])
+    registry.async_get_device_by_identifier.return_value = None
+    entity = _forced_via_id_entity(monkeypatch, registry)
+    entity.platform = MagicMock(config_entry=MagicMock(entry_id="entry-1"))
+
+    with caplog.at_level("WARNING", logger=entity_module.__name__):
+        first = _info(entity.device_info)
+        entity.device_info  # a second read must not log again
+
+    assert "via_device_id" not in first
+    assert "via_device" not in first
+    warnings = [r for r in caplog.records if "hub-did-001" in r.getMessage()]
+    assert len(warnings) == 1
+
+
+def test_no_config_entry_skips_registry_and_returns_unlinked_info(
+    monkeypatch, caplog,
+):
+    """Without a config entry there is no scoped lookup; the deprecated
+    unscoped async_get_device must not be used as a fallback."""
+    registry = MagicMock(spec=["async_get_device_by_identifier"])
+    entity = _forced_via_id_entity(monkeypatch, registry)
+    entity.platform = MagicMock(config_entry=None)
+
+    with caplog.at_level("WARNING", logger=entity_module.__name__):
+        info = _info(entity.device_info)
+
+    registry.async_get_device_by_identifier.assert_not_called()
+    assert "via_device_id" not in info
+    assert any("no config entry" in r.getMessage() for r in caplog.records)
 
 
 def test_camera_mode_uses_unique_id_suffix_when_descriptor_none():

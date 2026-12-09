@@ -18,6 +18,7 @@ entity base for its platform. The base class wires up:
 from __future__ import annotations
 
 import inspect
+import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -28,6 +29,8 @@ from homeassistant.helpers.entity import Entity
 from .const import DOMAIN
 from .device.base import Device
 from .device.descriptors import AnyDescriptor
+
+_LOGGER = logging.getLogger(__name__)
 
 # `via_device` is deprecated in favour of `via_device_id` and Home Assistant
 # raises on it when the registry call has no integration frame (e.g. camera
@@ -81,6 +84,7 @@ class AqaraEntity(Entity):
         }
         self._device_info_kwargs = device_info_kwargs
         self._via_hub_did: str | None = None
+        self._via_hub_missing_logged = False
         if own_did != hub.did:
             if _SUPPORTS_VIA_DEVICE_ID:
                 # Resolved to the hub's registry id in `device_info`, once
@@ -100,17 +104,25 @@ class AqaraEntity(Entity):
         info = self._attr_device_info
         if self._via_hub_did is None or self.hass is None:
             return info
-        registry = dr.async_get(self.hass)
-        identifier = (DOMAIN, self._via_hub_did)
         config_entry = getattr(self.platform, "config_entry", None)
-        by_identifier = getattr(registry, "async_get_device_by_identifier", None)
-        if by_identifier is not None and config_entry is not None:
-            # Identifiers are only unique per config entry on recent Home
-            # Assistant, where `async_get_device` is deprecated.
-            hub_device = by_identifier(identifier, config_entry.entry_id)
-        else:
-            hub_device = registry.async_get_device(identifiers={identifier})
+        hub_device = None
+        if config_entry is not None:
+            # Every core with `via_device_id` has this entry-scoped lookup;
+            # the unscoped `async_get_device` is deprecated there, so there
+            # is no fallback to it.
+            hub_device = dr.async_get(self.hass).async_get_device_by_identifier(
+                (DOMAIN, self._via_hub_did), config_entry.entry_id,
+            )
         if hub_device is None:
+            if not self._via_hub_missing_logged:
+                self._via_hub_missing_logged = True
+                _LOGGER.warning(
+                    "Hub device %s not found in the device registry%s; "
+                    "registering %s without a hub link",
+                    self._via_hub_did,
+                    "" if config_entry is not None else " (no config entry)",
+                    self._device_info_kwargs["identifiers"],
+                )
             return info
         # Rebuilt from the plain kwargs: recent Home Assistant deprecates
         # reading a `DeviceInfo` as a mapping.

@@ -283,7 +283,8 @@ class HubCoordinator:
 
     @property
     def did(self) -> str:
-        """Hub DID. Used by entities for `via_device` linkage."""
+        """Hub DID. Entities resolve it to the hub device for their hub link
+        (`via_device_id`, or `via_device` on older Home Assistant)."""
         return self._device_id
 
     @property
