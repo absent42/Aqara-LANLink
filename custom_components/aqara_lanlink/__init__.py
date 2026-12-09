@@ -54,7 +54,7 @@ from .device import catalog as device_catalog
 from .device.base import AutoDerivedDevice, Device, SelfDeviceContext
 from .device.camera.base import AutoDerivedCameraDevice
 from .device.camera import go2rtc_ownership
-from .device.build_descriptors import build_descriptors
+from .device.build_descriptors import build_descriptors, effective_overlay_traits
 from .device.catalog import ptz_features_for_model
 from .device.composites import CODECS
 from .device.composites.controller import CompositeController
@@ -453,15 +453,8 @@ async def _build_device(
     device = cls(coordinator=coordinator, subentry=subentry, derived=derived)
     await device.async_setup(coordinator, subentry)
     # 3c: known-paths gate (catalogue + overlay + policy-dropped paths).
-    merged_traits: dict = dict(overlay.traits_for_model(model))
-    merged_traits.update(device_catalog.all_traits_for_model(model))
-    device._known_wire_paths = (
-        frozenset(
-            spec.wire_path
-            for spec in merged_traits.values()
-            if spec.wire_path
-        )
-        | device_catalog.dropped_paths_for_model(model)
+    merged_traits, device._known_wire_paths = _known_traits_and_paths(
+        model, overlay,
     )
     # 3d: route incoming LANLink reports for this DID into the device.
     device._unregister_report_handler = (
@@ -483,6 +476,30 @@ async def _build_device(
         op_label=f"settings seed for did={did}",
     )
     return device, merged_traits, cloud_auth_failed
+
+
+def _known_traits_and_paths(model: str, overlay: Any) -> tuple[dict, frozenset[str]]:
+    """Traits to subscribe/seed for `model`, and the known-wire-paths gate.
+
+    Traits: the scan overlay (minus paths a local user override file names)
+    updated by the catalogue, which already includes the user layer, so a
+    trait the user hides is neither subscribed nor seeded. Known paths: those
+    traits' wire paths, plus policy-dropped paths and every path the user file
+    names, so reports for user-hidden traits do not surface as new
+    capabilities.
+    """
+    merged_traits: dict = dict(effective_overlay_traits(model, overlay))
+    merged_traits.update(device_catalog.all_traits_for_model(model))
+    known = (
+        frozenset(
+            spec.wire_path
+            for spec in merged_traits.values()
+            if spec.wire_path
+        )
+        | device_catalog.dropped_paths_for_model(model)
+        | device_catalog.user_override_paths(model)
+    )
+    return merged_traits, known
 
 
 async def async_setup_entry(

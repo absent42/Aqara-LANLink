@@ -262,3 +262,21 @@ def test_overlay_yields_to_user_override_paths(monkeypatch):
     bd_mod.build_descriptors(model, overlay)
     assert seen["1.1.1"].name == "UserFixed"      # local file wins
     assert seen["1.1.2"].name == "auto_1.1.2"     # other overlay entries still apply
+
+
+def test_effective_overlay_traits_drops_user_override_paths(monkeypatch):
+    from custom_components.aqara_lanlink.device import build_descriptors as bd_mod
+    from custom_components.aqara_lanlink.device.overlay import Overlay
+    from custom_components.aqara_lanlink.device.traits import TraitSpec
+
+    model = "lumi.test.effective"
+    monkeypatch.setattr(bd_mod.catalog, "user_override_paths",
+                        lambda m: frozenset({"1.1.1"}))
+    overlay = Overlay()
+    for wp in ("1.1.1", "1.1.2"):
+        overlay.set_trait(
+            model=model, pid=wp,
+            spec=TraitSpec(id=wp, wire_path=wp, name=f"auto_{wp}", data_type="bool"),
+            discovered_from="cloud_scan", discovered_at=datetime.now(timezone.utc),
+        )
+    assert set(bd_mod.effective_overlay_traits(model, overlay)) == {"1.1.2"}

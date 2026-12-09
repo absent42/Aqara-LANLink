@@ -179,6 +179,21 @@ def _merge_overlay_into_catalogue(
     return merged
 
 
+def effective_overlay_traits(model: str, overlay: Overlay) -> dict[str, TraitSpec]:
+    """Overlay traits for `model`, minus wire paths a local user file names.
+
+    The local user override file (/config/aqara_lanlink/overrides) wins over
+    the scan overlay: the overlay cannot be edited, so the user corrects or
+    hides an accepted trait there. Shared by build_descriptors and the
+    subscribe/seed trait set built at setup.
+    """
+    user_paths = catalog.user_override_paths(model)
+    return {
+        wp: spec for wp, spec in overlay.traits_for_model(model).items()
+        if wp not in user_paths
+    }
+
+
 def build_descriptors(model: str, overlay: Overlay) -> list[AnyDescriptor]:
     """Build the descriptor list for `model` deterministically.
 
@@ -192,14 +207,7 @@ def build_descriptors(model: str, overlay: Overlay) -> list[AnyDescriptor]:
     are dropped, so the user file wins over the scan overlay.
     """
     catalogue = catalog.all_traits_for_model(model)
-    # The local user override file (/config/aqara_lanlink/overrides) wins over
-    # the scan overlay: the overlay cannot be edited, so the user corrects an
-    # accepted trait there. Drop overlay entries at paths the user file names.
-    user_paths = catalog.user_override_paths(model)
-    overlay_traits = {
-        wp: spec for wp, spec in overlay.traits_for_model(model).items()
-        if wp not in user_paths
-    }
+    overlay_traits = effective_overlay_traits(model, overlay)
     merged = _merge_overlay_into_catalogue(catalogue, overlay_traits)
     endpoints = catalog.endpoints_for_model(model)
     return classify_v3(model, endpoints, merged) + build_setting_descriptors(model)
