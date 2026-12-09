@@ -1,20 +1,19 @@
-"""Aqara doorbell LAN protocol: packet construction, CRC, and RTP headers.
+"""Aqara camera LAN protocol: packet construction, CRC, and RTP headers.
 
 Protocol reverse-engineered from the Aqara Android app (com.lumi.module.rtsp).
-Reference: aqara_lan_talk.py proof-of-concept.
+Kept in step with the Aqara Camera 2-Way Audio integration, which shares
+this protocol code; port fixes between the two.
 """
 
 from __future__ import annotations
 
 import struct
 
-from .const import (
-    MAGIC,
-    TYPE_ACK,
-    TYPE_HEARTBEAT,
-    TYPE_START_VOICE,
-    TYPE_STOP_VOICE,
-)
+import logging
+
+from .const import MAGIC, TYPE_ACK
+
+_LOGGER = logging.getLogger(__name__)
 
 # =============================================================================
 # CRC-16/KERMIT
@@ -72,13 +71,6 @@ def crc16_kermit(data: bytes) -> int:
 # LmLocalPacket -- TCP control channel (port 54324)
 # =============================================================================
 
-TYPE_NAMES: dict[int, str] = {
-    TYPE_START_VOICE: "START_VOICE",
-    TYPE_STOP_VOICE: "STOP_VOICE",
-    TYPE_ACK: "ACK",
-    TYPE_HEARTBEAT: "HEARTBEAT",
-}
-
 
 def build_packet(pkt_type: int, payload_value: int) -> bytes:
     """Build an LmLocalPacket for the TCP control channel.
@@ -104,9 +96,8 @@ def build_packet(pkt_type: int, payload_value: int) -> bytes:
 def parse_packet(data: bytes) -> dict | None:
     """Parse an LmLocalPacket from raw bytes.
 
-    Returns a dict with keys ``type``, ``type_name``, and ``value``, or
-    ``None`` if the data is invalid (wrong magic, bad length, bad CRC,
-    or unknown type).
+    Returns a dict with keys ``type`` and ``value``, or ``None`` if the
+    data is invalid (wrong magic, bad length, bad CRC, or unknown type).
     """
     if len(data) < 8 or data[0:2] != MAGIC:
         return None
@@ -128,7 +119,70 @@ def parse_packet(data: bytes) -> dict | None:
         if pkt_type == TYPE_ACK
         else int.from_bytes(payload_bytes, "big")
     )
-    return {"type": pkt_type, "type_name": TYPE_NAMES.get(pkt_type, "?"), "value": value}
+    return {"type": pkt_type, "value": value}
+
+
+# Real control packets carry at most an 8-byte payload. A larger declared
+# length means the reader locked onto a false header and must resync.
+MAX_CONTROL_PAYLOAD = 64
+
+
+class ControlPacketBuffer:
+    """Reassemble control packets from a TCP byte stream.
+
+    TCP may split one packet across reads or coalesce several into one.
+    Garbage, corrupt packets and unknown types are skipped by resyncing to
+    the next MAGIC, so one bad packet cannot desynchronise the stream.
+    """
+
+    def __init__(self) -> None:
+        self._buf = bytearray()
+
+    def __len__(self) -> int:
+        return len(self._buf)
+
+    def feed(self, data: bytes) -> None:
+        """Append bytes received from the socket."""
+        self._buf.extend(data)
+
+    def clear(self) -> None:
+        """Discard everything buffered, including partial packets."""
+        self._buf.clear()
+
+    def pop(self) -> dict | None:
+        """Remove and return the first valid packet, or None if incomplete."""
+        buf = self._buf
+        while len(buf) >= 5:
+            if buf[:2] != MAGIC:
+                self._resync(1)
+                continue
+            length = int.from_bytes(buf[3:5], "big")
+            if length > MAX_CONTROL_PAYLOAD:
+                self._resync(2)
+                continue
+            total = 7 + length
+            if len(buf) < total:
+                return None
+            parsed = parse_packet(bytes(buf[:total]))
+            if parsed is None:
+                # Bad CRC or unknown type. Drop only the header: if it was a
+                # false match, a real packet may start inside these bytes.
+                _LOGGER.debug("Skipping unparseable control packet %s", buf[:total].hex())
+                self._resync(2)
+                continue
+            del buf[:total]
+            return parsed
+        return None
+
+    def _resync(self, start: int) -> None:
+        """Discard buffered bytes up to the next MAGIC at or after start."""
+        buf = self._buf
+        index = buf.find(MAGIC, start)
+        if index < 0:
+            # Keep a trailing first MAGIC byte; its partner may still be in flight.
+            index = len(buf) - 1 if buf.endswith(MAGIC[:1]) else len(buf)
+        _LOGGER.debug("Discarding %d control bytes to resync", index)
+        del buf[:index]
 
 
 # =============================================================================
@@ -161,12 +215,28 @@ def extract_adts_frames(data: bytes) -> list[bytes]:
     """Extract individual AAC-ADTS frames from a byte buffer.
 
     Scans for the 12-bit sync word 0xFFF, reads the frame length from the
-    ADTS header, and collects each complete frame.  Bytes before the first
-    sync word are silently skipped.
+    ADTS header, and collects each complete frame. Bytes before the first
+    sync word are silently skipped. Malformed frame_len values (less than
+    the 7-byte header itself) advance the cursor by one byte and keep
+    scanning, so one bad frame from a malfunctioning or hostile source
+    cannot suppress the rest of the buffer.
+    """
+    frames, _ = extract_adts_frames_with_consumed(data)
+    return frames
+
+
+def extract_adts_frames_with_consumed(data: bytes | bytearray) -> tuple[list[bytes], int]:
+    """Return frames and the number of bytes consumed, including resync bytes.
+
+    Streaming callers must remove skipped garbage as well as complete frames,
+    and may pass their bytearray directly: returned frames are always copies.
+    The incomplete trailing header/frame is retained for the next read.
+    ``extract_adts_frames`` keeps its existing list-only API for file callers.
     """
     frames: list[bytes] = []
     offset = 0
-    while offset < len(data) - 7:
+    malformed_logged = False
+    while offset <= len(data) - 7:
         if data[offset] != 0xFF or (data[offset + 1] & 0xF0) != 0xF0:
             offset += 1
             continue
@@ -175,8 +245,19 @@ def extract_adts_frames(data: bytes) -> list[bytes]:
             | data[offset + 4] << 3
             | (data[offset + 5] >> 5)
         )
-        if frame_len < 7 or offset + frame_len > len(data):
+        if frame_len < 7:
+            if not malformed_logged:
+                _LOGGER.warning(
+                    "ADTS frame_len %d < 7 at offset %d; skipping byte and rescanning",
+                    frame_len, offset,
+                )
+                malformed_logged = True
+            offset += 1
+            continue
+        if offset + frame_len > len(data):
+            # Declared frame extends past end of buffer: incomplete trailing
+            # frame. Caller is expected to buffer the tail across calls.
             break
-        frames.append(data[offset : offset + frame_len])
+        frames.append(bytes(data[offset : offset + frame_len]))
         offset += frame_len
-    return frames
+    return frames, offset

@@ -127,7 +127,11 @@ alerts through an Aqara device that has a built-in speaker.
 | Field | Required | Description |
 |-------|----------|-------------|
 | `device_id` | Yes | The Home Assistant device ID for the target Aqara camera or doorbell. |
-| `file_path` | Yes | Absolute path to an AAC-ADTS audio file accessible to the Home Assistant process (e.g. `/media/chime.aac`). |
+| `file_path` | Yes | Absolute path to an AAC-ADTS audio file of at most 10 MiB (e.g. `/config/sounds/chime.aac`). Files under `/config/sounds` are always allowed; any other directory must be listed in `allowlist_external_dirs`. |
+
+The camera's voice session is released once the file has played, so browser
+two-way audio is available again straight away. Only one voice session can be
+open per camera: if two-way audio is in use, the call fails until it ends.
 
 **Example action call.**
 
@@ -135,7 +139,7 @@ alerts through an Aqara device that has a built-in speaker.
 action: aqara_lanlink.play_audio_file
 data:
   device_id: <device id>
-  file_path: /media/chime.aac
+  file_path: /config/sounds/chime.aac
 ```
 
 ---

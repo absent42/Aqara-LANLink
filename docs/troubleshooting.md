@@ -260,8 +260,13 @@ Using `entity:` bypasses the backchannel and two-way audio will not function.
 **Resolution:**
 
 1. Verify go2rtc is running and that its configuration file includes the
-   stream written by this integration. A go2rtc restart may be needed after
-   the integration first registers the stream.
+   stream written by this integration. Restart Home Assistant after the
+   integration first writes or updates the stream; go2rtc only reads its
+   configuration at start.
+   The integration only rewrites or removes a stream it wrote and that has not
+   been edited since. If you have customised the stream in go2rtc.yaml, it is
+   left alone and a warning is logged; delete the stream to let the integration
+   write it again.
 2. In your WebRTC card configuration, use `url: aqara_lanlink_192_168_1_50`
    (substituting the correct stream name for your camera's IP).
 3. For additional service options such as `play_audio_file`, see

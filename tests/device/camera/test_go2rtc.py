@@ -13,6 +13,7 @@ from custom_components.aqara_lanlink.device.camera.go2rtc import (
     build_rtsp_source,
     register_stream,
     remove_stream,
+    sources_digest,
 )
 
 
@@ -103,7 +104,7 @@ class TestRegisterStream:
         result = register_stream(
             str(tmp_path), "my_stream", ["rtsp://...", "exec:..."]
         )
-        assert result is True
+        assert result == "wrote"
 
         config = yaml.safe_load((tmp_path / "go2rtc.yaml").read_text())
         assert config["streams"]["my_stream"] == ["rtsp://...", "exec:..."]
@@ -119,11 +120,18 @@ class TestRegisterStream:
         assert config["streams"]["other"] == ["rtsp://other"]
         assert config["streams"]["my_stream"] == ["rtsp://...", "exec:..."]
 
-    def test_updates_existing_stream(self, tmp_path):
+    def test_updates_owned_stream(self, tmp_path):
         existing = {"streams": {"my_stream": ["rtsp://old"]}}
         (tmp_path / "go2rtc.yaml").write_text(yaml.safe_dump(existing))
 
-        register_stream(str(tmp_path), "my_stream", ["rtsp://new", "exec:..."])
+        result = register_stream(
+            str(tmp_path),
+            "my_stream",
+            ["rtsp://new", "exec:..."],
+            owned_digest=sources_digest(["rtsp://old"]),
+            previous_stream_name="my_stream",
+        )
+        assert result == "wrote"
 
         config = yaml.safe_load((tmp_path / "go2rtc.yaml").read_text())
         assert config["streams"]["my_stream"] == ["rtsp://new", "exec:..."]
@@ -134,19 +142,19 @@ class TestRegisterStream:
         (tmp_path / "go2rtc.yaml").write_text(yaml.safe_dump(existing))
         mtime_before = (tmp_path / "go2rtc.yaml").stat().st_mtime_ns
 
-        register_stream(str(tmp_path), "my_stream", sources)
+        assert register_stream(str(tmp_path), "my_stream", sources) == "noop"
 
         mtime_after = (tmp_path / "go2rtc.yaml").stat().st_mtime_ns
         assert mtime_before == mtime_after  # file not rewritten
 
-    def test_returns_false_on_error(self, tmp_path):
+    def test_never_raises_on_error(self, tmp_path):
         # Make config dir read-only to trigger write error
         (tmp_path / "go2rtc.yaml").write_text("streams: {}")
         (tmp_path / "go2rtc.yaml").chmod(0o444)
 
         result = register_stream(str(tmp_path), "my_stream", ["rtsp://..."])
         # Might succeed or fail depending on permissions -- just shouldn't crash
-        assert isinstance(result, bool)
+        assert result in ("wrote", "error")
 
         (tmp_path / "go2rtc.yaml").chmod(0o644)  # restore for cleanup
 
@@ -156,7 +164,9 @@ class TestRemoveStream:
         existing = {"streams": {"my_stream": ["rtsp://..."], "other": ["rtsp://other"]}}
         (tmp_path / "go2rtc.yaml").write_text(yaml.safe_dump(existing))
 
-        remove_stream(str(tmp_path), "my_stream")
+        remove_stream(
+            str(tmp_path), "my_stream", owned_digest=sources_digest(["rtsp://..."])
+        )
 
         config = yaml.safe_load((tmp_path / "go2rtc.yaml").read_text())
         assert "my_stream" not in config["streams"]

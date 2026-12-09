@@ -170,7 +170,7 @@
                 },
                 "file_path": {
                     "name": "File path",
-                    "description": "Absolute path to an AAC-ADTS audio file. The directory must be in allowlist_external_dirs."
+                    "description": "Absolute path to an AAC-ADTS audio file of at most 10 MiB, under /config/sounds or in a directory listed in allowlist_external_dirs."
                 }
             }
         },

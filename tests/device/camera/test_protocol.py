@@ -124,7 +124,6 @@ class TestParsePacket:
         result = parse_packet(pkt)
         assert result is not None
         assert result["type"] == TYPE_START_VOICE
-        assert result["type_name"] == "START_VOICE"
         assert result["value"] == SESSION_TS
 
     def test_roundtrip_stop_voice(self):
@@ -133,7 +132,6 @@ class TestParsePacket:
         result = parse_packet(pkt)
         assert result is not None
         assert result["type"] == TYPE_STOP_VOICE
-        assert result["type_name"] == "STOP_VOICE"
         assert result["value"] == SESSION_TS
 
     def test_roundtrip_heartbeat(self):
@@ -142,7 +140,6 @@ class TestParsePacket:
         result = parse_packet(pkt)
         assert result is not None
         assert result["type"] == TYPE_HEARTBEAT
-        assert result["type_name"] == "HEARTBEAT"
         assert result["value"] == SESSION_TS
 
     def test_roundtrip_ack(self):
@@ -151,7 +148,6 @@ class TestParsePacket:
         result = parse_packet(pkt)
         assert result is not None
         assert result["type"] == TYPE_ACK
-        assert result["type_name"] == "ACK"
         assert result["value"] == 0
 
     def test_invalid_magic_returns_none(self):

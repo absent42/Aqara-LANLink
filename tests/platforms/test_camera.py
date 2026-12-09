@@ -60,7 +60,7 @@ async def test_async_setup_entry_skips_devices_returning_none():
         async_add_entities=lambda es, **_: added.extend(es),
     )
     assert added == []
-    device.async_setup_camera.assert_awaited_once_with(hub, sub)
+    device.async_setup_camera.assert_awaited_once_with(hub, sub, entry=entry)
 
 
 @pytest.mark.asyncio

@@ -53,6 +53,7 @@ from .device import registry
 from .device import catalog as device_catalog
 from .device.base import AutoDerivedDevice, Device, SelfDeviceContext
 from .device.camera.base import AutoDerivedCameraDevice
+from .device.camera import go2rtc_ownership
 from .device.build_descriptors import build_descriptors
 from .device.catalog import ptz_features_for_model
 from .device.composites import CODECS
@@ -874,6 +875,18 @@ async def async_setup_entry(
                 op_label=f"composites seed for did={self_dev.did}",
             )
 
+        # Drop go2rtc streams this entry owns for cameras no longer configured
+        # (a deleted subentry). Keyed on configured DIDs, not on devices that
+        # built this pass, so a transient build failure keeps its stream.
+        await go2rtc_ownership.async_prune_streams(
+            hass, entry,
+            {
+                sub.data.get("did")
+                for sub in subentries.values()
+                if getattr(sub, "data", None)
+            } | {hub_did},
+        )
+
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         from .services import register_services
         entry.async_on_unload(register_services(hass, entry))
@@ -1211,6 +1224,13 @@ async def async_unload_entry(
                 )
         await data.hub.stop()
     return unload_ok
+
+
+async def async_remove_entry(
+    hass: HomeAssistant, entry: AqaraLanLinkConfigEntry,
+) -> None:
+    """Remove the go2rtc streams this entry owns; deletion only, not reload."""
+    await go2rtc_ownership.async_remove_all_streams(hass, entry)
 
 
 def _device_subentry_ids(

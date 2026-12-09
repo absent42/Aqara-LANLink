@@ -28,3 +28,12 @@ RTP_PAYLOAD_TYPE = 97  # Dynamic PT for AAC
 # Timing
 HEARTBEAT_INTERVAL = 5.0  # seconds
 TCP_CONNECT_TIMEOUT = 3.0  # seconds
+
+# AAC-LC framing for the camera's 16 kHz mono audio path.
+AAC_SAMPLE_RATE = 16000
+AAC_FRAME_SAMPLES = 1024
+FRAME_DURATION = AAC_FRAME_SAMPLES / AAC_SAMPLE_RATE  # 0.064s
+PLAYBACK_DRAIN_DELAY = 0.5  # seconds for camera speaker buffer to drain before STOP_VOICE
+
+# Max size for files passed to play_audio_file, to bound executor memory.
+MAX_AAC_FILE_BYTES = 10 * 1024 * 1024  # 10 MB

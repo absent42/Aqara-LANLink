@@ -90,14 +90,14 @@ async def async_setup_entry(
 
     for subentry_id, device in data.devices.items():
         subentry = entry.subentries[subentry_id]
-        cameras = await device.async_setup_camera(data.hub, subentry)
+        cameras = await device.async_setup_camera(data.hub, subentry, entry=entry)
         if cameras:
             _wire_ptz(cameras, device)
             async_add_entities(cameras, config_subentry_id=subentry_id)
     self_device = data.self_device
     if self_device is not None:
         cameras = await self_device.async_setup_camera(
-            data.hub, self_device.subentry,
+            data.hub, self_device.subentry, entry=entry,
         )
         if cameras:
             _wire_ptz(cameras, self_device)

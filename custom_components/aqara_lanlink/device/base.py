@@ -635,7 +635,7 @@ class Device:
         return None
 
     async def async_setup_camera(
-        self, coordinator: Any, subentry: Any,
+        self, coordinator: Any, subentry: Any, entry: Any = None,
     ) -> list[Any]:
         """Subclass hook returning camera entities. Default empty list."""
         return []

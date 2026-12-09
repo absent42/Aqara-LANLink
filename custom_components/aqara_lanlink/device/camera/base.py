@@ -29,7 +29,14 @@ from ..attrs import AttrSpec
 from ...camera import AqaraCameraEntity
 from ...const import DOMAIN
 from . import go2rtc as _go2rtc
-from .const import CHANNELS
+from . import go2rtc_ownership as _ownership
+from .const import (
+    AAC_FRAME_SAMPLES,
+    CHANNELS,
+    FRAME_DURATION,
+    MAX_AAC_FILE_BYTES,
+    PLAYBACK_DRAIN_DELAY,
+)
 from .number_entities import DetectionClearDelayNumber
 from .protocol import extract_adts_frames
 from .rtsp import parse_camera_rtsp_url
@@ -49,11 +56,6 @@ _PLAY_AUDIO_SCHEMA = vol.Schema(
         vol.Required("file_path"): str,
     }
 )
-
-# AAC frame pacing: 1024 samples per frame at 16kHz -> ~64ms wall-clock.
-_AAC_FRAME_SAMPLES = 1024
-_AAC_FRAME_SLEEP_S = 0.064
-
 
 class CameraDevice(Device):
     """Base class for Aqara camera and doorbell device models.
@@ -240,8 +242,8 @@ class CameraDevice(Device):
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
-        # Set when async_setup_camera registers a stream so async_unload
-        # can call go2rtc.remove_stream with the same name.
+        # The go2rtc stream this camera registers. Kept in go2rtc.yaml across
+        # unload/reload; removed only when the camera or entry is deleted.
         self.go2rtc_stream_name: str | None = None
         # Set in async_setup, torn down in async_unload.
         self._talk_client: AqaraLanTalkClient | None = None
@@ -359,7 +361,7 @@ class CameraDevice(Device):
         return self._camera_ip
 
     async def async_setup_camera(
-        self, coordinator: Any, subentry: Any,
+        self, coordinator: Any, subentry: Any, entry: Any = None,
     ) -> list[AqaraCameraEntity]:
         """Build one AqaraCameraEntity per RTSP channel; register go2rtc.
 
@@ -367,6 +369,11 @@ class CameraDevice(Device):
         A single go2rtc stream, on the configured backchannel channel, adds
         the WebRTC two-way-audio backchannel. go2rtc registration is
         best-effort: failures log and the entities are returned anyway.
+
+        ``entry`` is the hub config entry holding this camera's go2rtc
+        ownership snapshot. Without it a stream is still written when absent
+        (or upgraded from this integration's legacy output), but an existing
+        stream is never updated or tracked.
         """
         await self._ensure_camera_endpoint(coordinator, subentry)
         camera_ip = self._camera_ip
@@ -411,12 +418,25 @@ class CameraDevice(Device):
         ffmpeg_source = f"ffmpeg:{stream_name}#video=copy#audio=opus#audio=copy"
         exec_source = _go2rtc.build_exec_source(hass.config.config_dir, camera_ip)
 
-        await hass.async_add_executor_job(
+        sources = [rtsp_source, ffmpeg_source, exec_source]
+        owned_name, owned_digest = (
+            _ownership.get_snapshot(entry, self.did)
+            if entry is not None else (None, None)
+        )
+        result = await hass.async_add_executor_job(
             _go2rtc.register_stream,
             hass.config.config_dir,
             stream_name,
-            [rtsp_source, ffmpeg_source, exec_source],
+            sources,
+            camera_ip,
+            owned_digest,
+            owned_name,
         )
+        if entry is not None and result in ("wrote", "noop"):
+            _ownership.save_snapshot(
+                hass, entry, self.did, stream_name,
+                _go2rtc.sources_digest(sources),
+            )
         return cameras
 
     async def async_setup(self, coordinator: Any, subentry: Any) -> None:
@@ -452,17 +472,8 @@ class CameraDevice(Device):
         if hass is None:
             return
 
-        if self.go2rtc_stream_name:
-            try:
-                await hass.async_add_executor_job(
-                    _go2rtc.remove_stream,
-                    hass.config.config_dir,
-                    self.go2rtc_stream_name,
-                )
-            except Exception:  # noqa: BLE001
-                _LOGGER.exception("Error removing go2rtc stream")
-            self.go2rtc_stream_name = None
-
+        # The go2rtc stream is deliberately left in go2rtc.yaml: unload also
+        # runs on reload, and go2rtc only rereads its config on restart.
         registry_map = self._registry_map(hass)
         registry_map.pop(self.did, None)
         if not registry_map:
@@ -486,10 +497,13 @@ class CameraDevice(Device):
 
         async def handle_play_audio_file(call: Any) -> None:
             file_path = call.data["file_path"]
-            if not hass.config.is_allowed_path(file_path):
+            if not _is_sounds_path(hass, file_path) and not (
+                hass.config.is_allowed_path(file_path)
+            ):
                 raise ServiceValidationError(
-                    f"Path not allowed: {file_path}. "
-                    "Add the directory to allowlist_external_dirs.",
+                    f"Path not allowed: {file_path}. Place the file under "
+                    "/config/sounds or add its directory to "
+                    "allowlist_external_dirs.",
                 )
             device = _resolve_camera_for_call(hass, call)
             client = device._talk_client
@@ -498,11 +512,17 @@ class CameraDevice(Device):
             if not client.is_connected:
                 if not await client.connect():
                     raise HomeAssistantError(
-                        "Failed to connect to camera — the voice channel "
+                        "Failed to connect to camera - the voice channel "
                         "may be in use by browser two-way audio or another "
                         "session",
                     )
-            await _send_aac_file(hass, client, file_path)
+            # Release the session once the file is sent. The heartbeat loop
+            # keeps it alive indefinitely otherwise, holding the camera in
+            # talk mode and blocking browser two-way audio.
+            try:
+                await _send_aac_file(hass, client, file_path)
+            finally:
+                await client.disconnect()
 
         hass.services.async_register(
             DOMAIN, "play_audio_file", handle_play_audio_file,
@@ -547,20 +567,46 @@ def _resolve_camera_for_call(hass: Any, call: Any) -> "CameraDevice":
     )
 
 
+def _is_sounds_path(hass: Any, file_path: str) -> bool:
+    """True when ``file_path`` resolves inside <config>/sounds.
+
+    Resolving first means a ``..`` or symlink escape is judged by where it
+    lands, not by its spelling.
+    """
+    sounds_dir = (pathlib.Path(hass.config.config_dir) / "sounds").resolve()
+    return sounds_dir in pathlib.Path(file_path).resolve().parents
+
+
 async def _send_aac_file(
     hass: Any, client: AqaraLanTalkClient, file_path: str,
 ) -> None:
     """Stream an AAC-ADTS file's frames through the talk client."""
     path = pathlib.Path(file_path)
+    stat = await hass.async_add_executor_job(path.stat)
+    if stat.st_size > MAX_AAC_FILE_BYTES:
+        raise ServiceValidationError(
+            f"File too large ({stat.st_size} bytes); maximum is "
+            f"{MAX_AAC_FILE_BYTES} bytes.",
+        )
     audio_data = await hass.async_add_executor_job(path.read_bytes)
     frames = extract_adts_frames(audio_data)
-    ts_samples = 0
-    for frame in frames:
+    if not frames:
+        return
+
+    loop = asyncio.get_running_loop()
+    start = loop.time()
+    for i, frame in enumerate(frames):
         if not client.is_connected:
-            break
-        client.send_audio_frame(frame, ts_samples)
-        ts_samples += _AAC_FRAME_SAMPLES
-        await asyncio.sleep(_AAC_FRAME_SLEEP_S)
+            return
+        client.send_audio_frame(frame, i * AAC_FRAME_SAMPLES)
+        # Drift-corrected pacing: each frame's deadline is anchored to start,
+        # so per-frame send overhead does not accumulate over a long file.
+        delay = start + (i + 1) * FRAME_DURATION - loop.time()
+        if delay > 0:
+            await asyncio.sleep(delay)
+
+    # Let the camera's DSP buffer finish playback before the session closes.
+    await asyncio.sleep(PLAYBACK_DRAIN_DELAY)
 
 
 class AutoDerivedCameraDevice(CameraDevice):

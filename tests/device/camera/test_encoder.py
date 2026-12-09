@@ -31,6 +31,8 @@ class TestAACEncoder:
         ) as mock_popen:
             mock_proc = MagicMock()
             mock_proc.stdin = MagicMock()
+            # The raw pipe can take a partial write; report it all written.
+            mock_proc.stdin.write.side_effect = lambda data: len(data)
             mock_proc.stdout = MagicMock()
             mock_proc.poll.return_value = None
             mock_popen.return_value = mock_proc
@@ -44,7 +46,8 @@ class TestAACEncoder:
                 enc.start()
                 pcm_data = b"\x00" * 2048
                 enc.write_pcm(pcm_data)
-                mock_proc.stdin.write.assert_called_once_with(pcm_data)
+                mock_proc.stdin.write.assert_called_once()
+                assert bytes(mock_proc.stdin.write.call_args[0][0]) == pcm_data
                 enc.stop()
 
     def test_stop_closes_process(self):

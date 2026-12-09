@@ -373,8 +373,11 @@ class TestCameraDeviceSetupCamera:
         func, args = captured_args[0]
         assert func is go2rtc.register_stream
 
-        config_dir, stream_name, sources = args
+        config_dir, stream_name, sources, camera_ip, digest, prev_name = args
         assert config_dir == "/fake/config"
+        assert camera_ip == "10.1.20.150"
+        # No entry passed: no ownership snapshot to offer.
+        assert digest is None and prev_name is None
         assert stream_name == "aqara_lanlink_10_1_20_150"
         # Three sources: RTSP camera input, ffmpeg transcode/repack, exec backchannel.
         assert len(sources) == 3
@@ -434,7 +437,7 @@ class TestCameraDeviceSetupCamera:
 
         assert len(captured_args) == 1
         _func, args = captured_args[0]
-        _config_dir, stream_name, sources = args
+        _config_dir, stream_name, sources = args[:3]
         ffmpeg_sources = [s for s in sources if s.startswith("ffmpeg:")]
         assert len(ffmpeg_sources) == 1
         expected = f"ffmpeg:{stream_name}#video=copy#audio=opus#audio=copy"
@@ -486,7 +489,8 @@ class TestCameraDeviceSetup:
 
 
 class TestCameraDeviceUnload:
-    async def test_unload_disconnects_client_removes_stream(self):
+    async def test_unload_disconnects_client_keeps_stream(self):
+        """Unload also runs on reload, so the go2rtc stream must stay."""
         hass = _hass_with_services()
         hub = _hub(hass=hass)
         device = _TestCamera(
@@ -515,7 +519,7 @@ class TestCameraDeviceUnload:
                 c for c in hass.async_add_executor_job.call_args_list
                 if c.args and c.args[0] is go2rtc.remove_stream
             ]
-            assert len(executor_calls) == 1
+            assert executor_calls == []
 
     async def test_unload_deregisters_services_when_last_camera(self):
         hass = _hass_with_services()

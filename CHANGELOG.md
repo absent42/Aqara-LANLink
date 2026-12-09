@@ -9,6 +9,9 @@ All notable changes to this project will be documented in this file.
 - Events: Button.ButtonEvent and Doorbell.ButtonEvent are exposed as event entities on any endpoint type, including Switch and Camera endpoints (e.g. G4 doorbells); the former button-event sensor moves from the `sensor` to the `event` domain, so automations using it must be updated (#8, thanks @copystring)
 - Events: button event entities use Home Assistant's standard button event types with device class `button`, so core's generic button triggers work: Single press is `single_press`, Double press is `multi_press` with `press_count: 2`, Long press is `long_press_start`. Automations matching the old Aqara labels must be updated; press types with no standard equivalent keep their label
 - Hub: report silence on a connected hub triggers a backed-off subscription re-arm (5 min, doubling to at most hourly, reset by any report) instead of a fixed-interval watchdog with Repair escalation (#8, thanks @copystring)
+- Cameras: go2rtc streams are only written or removed while they still match what this integration last wrote (tracked per camera by a credential-free digest in the hub entry), so edits made directly to go2rtc.yaml are kept. Streams now stay in go2rtc.yaml across reload and unload, move with a camera IP change, and are removed when the camera or the integration is deleted. Streams from earlier releases are upgraded in place (ported from Aqara Camera 2-Way Audio, thanks @artemdanielov)
+- Cameras: the go2rtc backchannel source declares PCMA/8kHz audio and stops the bridge with SIGTERM and a ten-second grace period, so the camera's voice session is closed cleanly. Existing streams are rewritten on the next start; restart Home Assistant once afterwards (ported from Aqara Camera 2-Way Audio, thanks @artemdanielov)
+- Cameras: `play_audio_file` accepts files under `/config/sounds` without an `allowlist_external_dirs` entry and rejects files over 10 MiB (ported from Aqara Camera 2-Way Audio, thanks @petrouv)
 
 ### Fixed
 
@@ -21,6 +24,9 @@ All notable changes to this project will be documented in this file.
 - Repairs: new-device-capabilities, scan review and scan failure issues are tied to their config entry on Home Assistant 2026.11 and later, so removing the integration also removes them instead of leaving them behind
 - Diagnostics: device ids and device names in this integration's repair issues are redacted from diagnostics downloads on Home Assistant 2027.1 and later
 - Entities: renaming an entity's entity_id on Home Assistant 2026.11 and later changes it in place instead of removing and re-adding the entity
+- Cameras: `play_audio_file` releases the camera's voice session once the file is sent, including on error; it previously held the camera in talk mode and blocked browser two-way audio until reload. Playback is paced against a fixed clock and waits for the camera to finish before closing, so long files no longer drift and the tail is no longer cut off (ported from Aqara Camera 2-Way Audio, thanks @petrouv)
+- Cameras: the two-way audio bridge reassembles split and coalesced control packets, ignores stale acknowledgements, ends the session when the camera stops answering heartbeats, and streams encoder output without blocking on partial reads (ported from Aqara Camera 2-Way Audio, thanks @alikorkmaz)
+- Cameras: go2rtc config errors are logged without exception text, which can include RTSP credentials (ported from Aqara Camera 2-Way Audio, thanks @artemdanielov)
 
 ### Removed
 
