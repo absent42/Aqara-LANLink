@@ -16,6 +16,8 @@ they improve the quality of what the generator produces.
 > Home Assistant install.** Integration updates (HACS or manual) replace the
 > whole `custom_components/aqara_lanlink/` folder, so edits made there are
 > lost on the next update. See [overrides.md](overrides.md#local-customisation).
+> To test a change on your own install first, use the local override folder,
+> which survives updates.
 
 ---
 
@@ -191,6 +193,11 @@ Copy the snippet and, in your fork of the repository, paste it into the model's
 `custom_components/aqara_lanlink/device/models/<model_dir>/overrides.py`,
 inside the existing `OVERRIDES` dict. Then complete every entry using the
 checklist below.
+
+Once completed, entries can also be kept locally in
+`/config/aqara_lanlink/overrides/<package>.py` (traits accepted through the
+scan already apply from the overlay, so this is only needed for corrected
+versions).
 
 The landed artifact is the same `overrides.py` file as Tier A. The overlay is
 only a local staging area for discovering and verifying traits before they go

@@ -66,6 +66,9 @@ Persistent Notification with a draft `TraitSpec` snippet. In your fork, paste th
 snippet into the model's `overrides.py` and complete it using the checklist in
 docs/adding-device-support.md (Before you open a PR). Test the trait and assess its
 usefulness and functionality. If the trait proves useful and works correctly, open a PR.
+To keep a corrected version of the trait on your own install, put the completed
+entry in
+`/config/aqara_lanlink/overrides/<package>.py`.
 
 The landed artifact is the same as Situation A: an edit to `overrides.py`.
 
@@ -117,7 +120,9 @@ The full field reference, valid `platform` values, `device_class` constraints,
 and worked examples are in [docs/overrides.md](docs/overrides.md).
 
 `overrides.py` ships with the integration and is replaced on every update.
-Edit it in your fork for a pull request, not on a running install.
+Edit it in your fork for a pull request, not on a running install. To try a
+change on a live install, use `/config/aqara_lanlink/overrides/<package>.py`
+(see docs/overrides.md, Local customisation).
 
 ---
 

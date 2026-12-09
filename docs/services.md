@@ -100,7 +100,11 @@ checklist in [adding-device-support.md](adding-device-support.md#before-you-open
 A Persistent Notification titled "Aqara LAN Link overlay export" appears. Its
 body is a Python block with one draft `OVERRIDES` dict per model. Each entry
 includes a provenance comment showing when and how the trait was discovered.
-The renderer does not filter out low-quality or redundant traits.
+The renderer does not filter out low-quality or redundant traits. The header
+of each block names the model package, the local override file
+(`/config/aqara_lanlink/overrides/<package>.py`, survives updates) for
+completed entries you keep yourself, and the shipped `overrides.py` for a pull
+request once the entries are completed and tested.
 
 **Example action calls.**
 

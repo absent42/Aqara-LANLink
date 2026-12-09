@@ -197,15 +197,70 @@ notification.
 ## Local customisation
 
 Everything under `custom_components/aqara_lanlink/` is replaced when the
-integration is updated, so edits to a model's `overrides.py` on your install
-are lost on the next update. If you edited one, keep a copy outside that
-folder before updating.
+integration is updated, so never edit a model's `overrides.py` on your
+install. Put local corrections in your Home Assistant config directory
+(`/config` on Home Assistant OS and container installs; the folder that holds
+`configuration.yaml` elsewhere) instead:
 
-Changes that survive updates today:
+```
+/config/aqara_lanlink/overrides/<package>.py
+```
 
-- Traits accepted through `aqara_lanlink.scan_device` are stored in
-  `.storage/aqara_lanlink.overlay` and are kept across updates.
-- Corrections contributed through a pull request ship to everyone.
+`<package>` is the model's directory name from the
+[catalogue index](catalogue/index.md), for example `plug_aeu002`. The file
+uses the same dicts as a shipped `overrides.py` - `OVERRIDES`,
+`SETTINGS_OVERRIDES` and `CAPABILITIES` - with the same replace / drop / add
+rules. It is applied entry by entry on top of the shipped catalogue and the
+shipped `overrides.py`, so entries you do not list keep their shipped
+values, including fixes in later releases.
+
+These names are available in the file without imports:
+
+| Name | Meaning |
+|------|---------|
+| `TraitSpec`, `SettingSpec` | The spec classes |
+| `BASE_TRAITS` | `{wire_path: TraitSpec}` shipped for this package (after the shipped `overrides.py`) |
+| `BASE_SETTINGS` | `{rid: SettingSpec}` shipped for this package |
+| `DATA_DIR` | The shipped package directory (use `DATA_DIR / "data.json"`, not `Path(__file__).parent`) |
+
+```python
+from dataclasses import replace
+
+OVERRIDES = {
+    # Rename one trait, keep everything else shipped.
+    "5.160.33001": replace(BASE_TRAITS["5.160.33001"], name="Detector type"),
+    # Hide a trait.
+    "4.219.20217": None,
+}
+```
+
+Restart Home Assistant after creating or editing a file; reloading the
+integration is not enough.
+
+Order of precedence, lowest first: `data.json`, shipped `overrides.py`,
+traits accepted through `scan_device`, local file. The local file wins over a
+scan-accepted trait at the same wire path, so this is where you correct an
+accepted trait (the accepted list itself cannot be edited).
+
+**Errors.** A file that fails to load (syntax error, invalid `TraitSpec`,
+wrong dict shape, or a name that matches no package) is skipped as a whole,
+logged, and listed in a Repairs issue, "Local Aqara overrides could not be
+loaded". Other files and the shipped catalogue still load.
+
+**Edited shipped files.** On release installs the integration knows the
+original contents of every shipped `overrides.py`. If one was edited, it is
+copied to the local folder on startup (unless a file with that name already
+exists) and a Repairs issue explains what happened. The copy still contains
+the shipped entries from that version: delete the entries you did not write,
+so they do not hide later fixes or traits you accept through `scan_device` at
+the same wire paths.
+
+**Trust.** These files are Python run by Home Assistant, with the same
+access as any custom integration. Only put files there that you wrote or
+have read.
+
+To share a correction with everyone, also send it as a pull request; see
+[adding-device-support.md](adding-device-support.md).
 
 ## Limitations
 

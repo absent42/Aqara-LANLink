@@ -236,10 +236,9 @@ name (such as `2.1.85`), or has an untranslated label in a foreign language.
   `.storage` folder and survive integration updates.
 
 - **Foreign-language label.** Labels sourced from a CN-region scrape may
-  appear in Chinese. Please report the model so the label can be fixed in a
-  release. Do not edit the integration's own `overrides.py` files on your
-  install: every integration update replaces them. See
-  [overrides.md](overrides.md#local-customisation).
+  appear in Chinese. Fix it locally with a file in `/config/aqara_lanlink/overrides/`
+  (see [overrides.md](overrides.md#local-customisation)) and please report
+  the model so the label is fixed in a release.
 
 ---
 
