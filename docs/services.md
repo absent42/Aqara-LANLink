@@ -43,8 +43,10 @@ Independently of the gap report, every successful scan also posts a Persistent
 Notification titled "Aqara LAN Link RID discovery: &lt;model&gt;". Its body is a
 `RESOURCE_IDS` dict of `wire_path -> resource_id` pairs read from the device's
 `propertyId` (authoritative), enriched over the model's catalogue trait wire
-paths. This is a contributor aid for authoring local device settings or adding
-a `resource_id` to a trait, and can be ignored for ordinary trait additions.
+paths. This is raw reference data for contributors authoring local device
+settings, not a ready change: each rid still needs a `SettingSpec` and a
+hardware check that writing it actuates the device. It can be ignored for
+ordinary trait additions.
 This step is best-effort and additive: any failure is logged and never breaks
 the trait scan. See
 [adding-device-support.md](adding-device-support.md#adding-local-device-settings-rid-keyed).
@@ -68,20 +70,24 @@ data:
 
 ## aqara_lanlink.export_overlay
 
-**Purpose.** Renders the traits you have accepted into the local overlay as a
-Python `TraitSpec` snippet, formatted ready to paste into a model package's
+**Purpose.** Renders the traits you have accepted into the local overlay as
+draft Python `TraitSpec` entries in the shape of a model package's
 `overrides.py` `OVERRIDES` dict. The result is posted as a Persistent
 Notification (bell icon, top right in the HA UI, or Notifications in the
-sidebar). You copy the snippet and attach it to a GitHub PR or issue so that it
-can be folded into the shipped catalogue.
+sidebar).
+
+The output is a starting point, not a submittable change. Scan proposals
+carry a data type guessed from one cloud value and a placeholder or generic
+name, and the snippet omits the trait identity fields (`endpoint_id`,
+`function_code`, `trait_code`), platform, units and labels. Nothing in it has
+been checked against what the hub actually sends over LANLink.
 
 For what a `TraitSpec` is and how model packages are structured, see
 [catalogue-and-traits.md](catalogue-and-traits.md).
 
-**When to use.** After accepting traits via a scan_review Repair and verifying
-that the resulting entities behave correctly, use this service to produce the
-PR-ready snippet. See [adding-device-support.md](adding-device-support.md) for
-the full PR submission workflow.
+**When to use.** After accepting traits via a scan_review Repair, to get a
+draft you then complete and test before opening a pull request. See the
+checklist in [adding-device-support.md](adding-device-support.md#before-you-open-a-pr).
 
 **Fields.**
 
@@ -92,10 +98,9 @@ the full PR submission workflow.
 **What happens next.**
 
 A Persistent Notification titled "Aqara LAN Link overlay export" appears. Its
-body is a pasteable Python block with one `OVERRIDES` dict per model. Each
-entry includes a provenance comment showing when and how the trait was
-discovered. Review each entry for correctness and usefulness before submitting
-a PR; the renderer does not filter out low-quality or redundant traits.
+body is a Python block with one draft `OVERRIDES` dict per model. Each entry
+includes a provenance comment showing when and how the trait was discovered.
+The renderer does not filter out low-quality or redundant traits.
 
 **Example action calls.**
 

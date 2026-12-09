@@ -157,8 +157,8 @@ async def _rid_discovery(
 
     Renders the authoritative wire_path -> rid map: the `propertyId` pairs from
     the panel-path scan, enriched with the same pairs read from the model's
-    catalogue trait wire-paths, and posts them as a persistent notification for
-    catalogue submission. Any failure is logged and swallowed - this never
+    catalogue trait wire-paths, and posts them as a persistent notification as
+    contributor reference data. Any failure is logged and swallowed - this never
     breaks the trait scan.
     """
     try:

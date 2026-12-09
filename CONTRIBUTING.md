@@ -62,8 +62,10 @@ generated entities.
 
 Run the `aqara_lanlink.scan_device` service against the device. The integration
 scans the Aqara V1 API cloud and raises a `scan_review` Repair flow where you can accept the missing traits. Once accepted, run `aqara_lanlink.export_overlay`; it posts a
-Persistent Notification with a ready-to-paste `TraitSpec` snippet. In your fork, paste that
-snippet into the model's `overrides.py`, test the trait and assess its usefullness and functionality. If the trait proves useful and works correctly open a PR.
+Persistent Notification with a draft `TraitSpec` snippet. In your fork, paste that
+snippet into the model's `overrides.py` and complete it using the checklist in
+docs/adding-device-support.md (Before you open a PR). Test the trait and assess its
+usefulness and functionality. If the trait proves useful and works correctly, open a PR.
 
 The landed artifact is the same as Situation A: an edit to `overrides.py`.
 
@@ -108,7 +110,8 @@ path, or `None` to suppress the entry entirely.
 
 `overrides.py` is executed standalone by the loader, so every `TraitSpec` in
 `OVERRIDES` must be self-contained. The `aqara_lanlink.export_overlay` service
-emits a ready-to-paste snippet with all required fields populated.
+emits a draft snippet to start from; it is not complete or tested (see
+docs/adding-device-support.md, Before you open a PR).
 
 The full field reference, valid `platform` values, `device_class` constraints,
 and worked examples are in [docs/overrides.md](docs/overrides.md).

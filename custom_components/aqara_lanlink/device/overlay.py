@@ -37,8 +37,8 @@ class _ProvenanceEntry:
     """Internal provenance metadata for an overlay trait.
 
     `discovered_from` is "cloud_scan" or "bootstrap"; `discovered_at` is
-    the timestamp the scan-accept flow wrote the entry. Used by the
-    export_overlay service to format PR payloads.
+    the timestamp the scan-accept flow wrote the entry. Shown by the
+    export_overlay service in its draft output.
     """
     discovered_from: str
     discovered_at: datetime

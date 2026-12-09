@@ -95,3 +95,11 @@ async def test_async_handle_export_creates_persistent_notification(hass):
         pn_spy.assert_called_once()
         message = pn_spy.call_args.args[1]
         assert "TraitSpec(" in message
+
+
+def test_render_header_marks_output_as_draft():
+    out = render_overlay(_populated_overlay(), model="lumi.test")
+    header = out.split("OVERRIDES:")[0]
+    assert "DRAFT" in header
+    assert "not PR-ready" in header
+    assert "LANLink" in header  # wire-level testing is called out

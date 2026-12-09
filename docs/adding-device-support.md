@@ -126,8 +126,8 @@ rules around illegal field combinations, see [overrides.md](overrides.md).
 
 Use this tier when the device is in the catalogue but the catalogue missed
 traits that your physical device actually exposes. The workflow has two stages:
-discover and validate locally using the overlay, then export the result into
-`overrides.py` for the PR.
+discover and test locally using the overlay, then export a draft and complete it
+into `overrides.py` entries for the PR.
 
 ### Stage 1: discover and validate
 
@@ -163,14 +163,19 @@ discover and validate locally using the overlay, then export the result into
    the config entry reloads automatically. The new entities appear in Home
    Assistant.
 
-5. Verify that the new entities behave correctly over a few minutes of normal
-   device use. If something looks wrong, you can still adjust the labels and
-   platform in the overlay before exporting.
+5. Test each new entity on the hardware. Trigger the physical function (press
+   the button, open the door, change the mode in the Aqara app) and confirm
+   the entity updates from a live LAN report, not only from the value seeded
+   from the cloud at load. For a writable trait, change it from Home
+   Assistant and confirm the device actually changes. Note anything wrong
+   (name, type, units, labels); the overlay cannot be edited, so you correct
+   these in the exported draft. Leave out any trait that never reports over
+   the LAN.
 
-### Stage 2: export and paste into overrides.py
+### Stage 2: export a draft and complete it
 
 Once the entities look correct, call the `aqara_lanlink.export_overlay` service
-to produce a ready-to-paste Python snippet:
+to produce a draft Python snippet:
 
 ```yaml
 action: aqara_lanlink.export_overlay
@@ -180,16 +185,41 @@ data:
 
 A Persistent Notification titled "Aqara LAN Link overlay export" appears (bell
 icon top-right, or Notifications in the sidebar). Its body is a Python block
-containing an `OVERRIDES` dict formatted for direct use in `overrides.py`.
+containing a draft `OVERRIDES` dict in the shape `overrides.py` uses.
 
 Copy the snippet and, in your fork of the repository, paste it into the model's
 `custom_components/aqara_lanlink/device/models/<model_dir>/overrides.py`,
-inside the existing `OVERRIDES` dict. Adjust any labels, units, or platform
-values that still need polishing.
+inside the existing `OVERRIDES` dict. Then complete every entry using the
+checklist below.
 
 The landed artifact is the same `overrides.py` file as Tier A. The overlay is
 only a local staging area for discovering and verifying traits before they go
 into the PR; it is not submitted directly.
+
+### Before you open a PR
+
+Generated entries are drafts. For every entry you propose:
+
+- [ ] **Tested on the wire.** On your hardware, the wire path reports over
+      LANLink when the physical function changes (a live update in Home
+      Assistant, not just the cloud-seeded value at load). Writable entries
+      actuate the device when written from Home Assistant.
+- [ ] **Identity filled in.** `endpoint_id`, `function_code` and `trait_code`
+      are set, taken from the matching function in the
+      [catalogue reference](catalogue/index.md) for a related model. An entry
+      still named `auto_<wire_path>` has a function id the catalogue does not
+      know; say so in the PR so a maintainer can review it.
+- [ ] **Presentation filled in.** A real `name` (no `auto_...` placeholders),
+      the correct `data_type`, and where relevant `platform`, `device_class`,
+      unit, `enum_values` labels and `entity_category`.
+- [ ] **Worth having.** Housekeeping or duplicate traits are dropped, not
+      submitted.
+- [ ] **Tests added** as described in the PR template.
+
+The same applies to `RESOURCE_IDS` output from `scan_device`: it identifies
+rids, but a setting is only ready once its `SettingSpec` is written and
+confirmed on hardware (see
+[Adding local device settings](#adding-local-device-settings-rid-keyed)).
 
 For full details on the scan and export services, see [services.md](services.md).
 
@@ -269,7 +299,9 @@ RESOURCE_IDS: dict[str, str] = {
 }
 ```
 
-Use this to find the rid for the setting you want to expose. (Some settings are
+Use this to find the rid for the setting you want to expose. The map is
+reference data: it says which rid belongs to which wire path, not that writing
+the rid does anything useful. (Some settings are
 rid-only and will not have a separate wire path; identify those from the Aqara
 app's behaviour and confirm the rid actuates on hardware.)
 

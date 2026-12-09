@@ -20,7 +20,7 @@ Aqara does not endorse or support this integration. The LANLink protocol was rev
 - **Local camera PTZ** - pan/tilt/zoom and saved-position presets for supported cameras, as buttons, a preset selector, and services.
 - **Rich lights** - brightness, colour temperature, and full colour fused into a single light entity, plus Aqara and user created dynamic and static effects in the effect picker.
 - **Privacy-conscious** - only a session token is stored, never your password; steady-state operation stays on your LAN.
-- **Contributor-friendly device support** - per-model overrides for labels, entity types and more, plus manual cloud discovery (`scan_device`) service that exports both new traits and resource-ID pairs for a PR.
+- **Contributor-friendly device support** - per-model overrides for labels, entity types and more, plus a manual cloud discovery service (`scan_device`) whose findings can be exported as draft overrides and resource-ID pairs for contributors to complete and test.
 - **Self-healing and guided** - automatic reconnect, push-liveness recovery, and Home Assistant Repairs that flag stalled hubs or newly discovered device capabilities.
 
 ## How it works

@@ -26,8 +26,9 @@ Brief description of which corrections are applied and why the generated
 
 The change is in one or more `overrides.py` files. Briefly note which entries
 were added or corrected (full `TraitSpec(...)` overrides, `None` drops, or
-display-name fixes). If you used `aqara_lanlink.export_overlay` to generate
-the initial snippet, mention it.
+display-name fixes). If you started from `aqara_lanlink.export_overlay` output,
+say so, and confirm the draft was completed (identity fields, names, types,
+labels) rather than submitted as generated.
 
 See `docs/adding-device-support.md` and `docs/overrides.md` for the mechanics.
 
@@ -37,6 +38,11 @@ See `docs/adding-device-support.md` and `docs/overrides.md` for the mechanics.
 - [ ] Tests added or updated under
       `tests/device/models/<package>/` for every model
       covered by this PR.
+- [ ] Every new or changed trait was confirmed on hardware: its wire path
+      reports over LANLink, and writable traits actuate the device. Entries
+      you could not test are listed as untested in the PR description.
+- [ ] Any `export_overlay` / `scan_device` output was completed by hand
+      (`endpoint_id`, `function_code`, `trait_code`, name, type, labels).
 - [ ] `catalog.get_trait`, `catalog.get_enum_labels`, and
       `catalog.get_display_metadata` lookups are verified by tests.
 - [ ] White-label display-name corrections (if any) are verified by tests.

@@ -35,10 +35,11 @@ the same wire path (replace-on-conflict; `None` removes it). The merged
 `TraitSpec` then flows through the normal derive, so **every field you set
 on it is authoritative**.
 
-The simplest way to get a starting `TraitSpec` to edit is the
-`export_overlay` service, which emits a ready-to-paste full `TraitSpec(...)`
-snippet (the complete constructor call) for a live device; many authors paste
-that directly instead of using `replace()`.
+For a trait found by `scan_device`, the `export_overlay` service emits a draft
+`TraitSpec(...)` constructor call to start from. It is not complete: it lacks
+`endpoint_id`, `function_code` and `trait_code`, and its name and data type
+are guesses. Complete and hardware-test it first; see
+[Before you open a PR](adding-device-support.md#before-you-open-a-pr).
 
 ## What you can override
 

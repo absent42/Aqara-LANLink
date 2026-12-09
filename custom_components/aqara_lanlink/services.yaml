@@ -24,8 +24,8 @@ scan_device:
           integration: aqara_lanlink
 
 export_overlay:
-  name: Export overlay for PR
-  description: Renders accepted overlay traits as a Python TraitSpec snippet ready to paste into a model package's overrides.py OVERRIDES dict, then posts the result as a Persistent Notification. Intended for submitting catalogue PRs after running scan_device.
+  name: Export overlay as draft overrides
+  description: Renders the traits accepted into the local overlay as draft Python TraitSpec entries and posts them as a Persistent Notification. The output is a starting point for contributors, not a ready change - entries need review, completion and hardware testing before a pull request.
   fields:
     model:
       name: Model

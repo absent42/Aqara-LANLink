@@ -38,3 +38,10 @@ def test_render_resource_id_map_empty_emits_comment():
     assert "lumi.test" in rendered
     assert "no wire_path" in rendered.lower()
     assert "RESOURCE_IDS" not in rendered
+
+
+def test_render_resource_id_map_header_is_reference_only():
+    rendered = render_resource_id_map("lumi.test", {"4.21.85": "9.1.85"})
+    header = rendered.split("RESOURCE_IDS:")[0]
+    assert "not PR-ready" in header
+    assert "result: null" in header  # hardware confirmation caveat
