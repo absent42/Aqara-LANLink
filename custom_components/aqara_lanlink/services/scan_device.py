@@ -23,6 +23,7 @@ from ..device import catalog
 from ..device.setting_discovery import extract_resource_id_map
 from ..gap_report import build_gap_report_from_cloud
 from ..hub.cloud_client import AqaraCloudAuthError
+from ..issues import entry_issue_kwargs
 from .export_overlay import render_resource_id_map
 
 _LOGGER = logging.getLogger(__name__)
@@ -141,6 +142,7 @@ async def async_handle_scan(hass: HomeAssistant, call: ServiceCall) -> None:
             "model": model,
             "report": _serialise_report(report),
         },
+        **entry_issue_kwargs(entry.entry_id),
     )
     _LOGGER.info(
         "scan_device: %s (model=%s) has %d gaps; review-and-select issue created",
@@ -269,4 +271,5 @@ def _create_failure_issue(hass, entry_id: str, did: str, message: str) -> None:
         severity=ir.IssueSeverity.WARNING,
         translation_key="scan_failure",
         translation_placeholders={"did": did, "message": message},
+        **entry_issue_kwargs(entry_id),
     )

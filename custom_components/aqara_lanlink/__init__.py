@@ -31,6 +31,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_interval
 
+from .issues import entry_issue_kwargs
 from .const import (
     CONF_AQARA_REGION,
     CONF_AQARA_TOKEN,
@@ -238,6 +239,7 @@ def _register_candidate_paths_issue(
             "details": _format_candidates(hass, by_device, entry_id),
         },
         data={"entry_id": entry_id},
+        **entry_issue_kwargs(entry_id),
     )
 
 
