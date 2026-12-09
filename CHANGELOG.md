@@ -8,6 +8,9 @@ All notable changes to this project will be documented in this file.
 
 - Cameras: new option **Python interpreter for the two-way audio bridge** sets the interpreter written into the go2rtc exec source, for a go2rtc that runs outside the Home Assistant container such as the go2rtc app. Left empty, Home Assistant's own Python is used as before. Hubs without a built-in camera now show this option when they have camera devices; an invalid stored value falls back to the default (ported from Aqara Camera 2-Way Audio)
 - Manifest: `categories` (smart home hubs, cameras) and `connectivity` (Zigbee, cloud) for Home Assistant's integration browser
+- Overrides: local per-model overrides in `/config/aqara_lanlink/overrides/<package>.py`, using the same `OVERRIDES` / `SETTINGS_OVERRIDES` / `CAPABILITIES` dicts as the shipped files. They survive integration updates and take priority over traits accepted through `scan_device`; invalid files are skipped and reported in Repairs
+- Overrides: edits made to a shipped `overrides.py` are detected on release installs, copied to the local override folder, and reported in Repairs, so the next update does not lose them
+- Services: `export_overlay` draft output names the model package and the local override file
 
 ### Changed
 
