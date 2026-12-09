@@ -41,7 +41,7 @@ def test_forwarding_health_is_on_reflects_hub_liveness():
 
     hub.seconds_since_last_report = lambda: 5.0
     hub.lanlink_topology_dids = frozenset()
-    assert ent.is_on is None  # topology not ready
+    assert ent.is_on is True  # a fresh report proves forwarding on any topology
 
     hub.lanlink_topology_dids = frozenset({"lumi3.cam"})
     hub.connected = False

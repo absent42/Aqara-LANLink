@@ -83,8 +83,11 @@ after a successful subscribe. This is a normal hub behaviour, not a bug in
 the integration.
 
 **What the integration does automatically:** The push subscription is re-armed
-when the tunnel reconnects or its device topology grows. Reports are
-event-driven: a doorbell may legitimately be quiet for many minutes. The
+when the tunnel reconnects or its device topology grows. While a connected hub
+with a non-empty topology stays silent, it is also re-armed after 5 minutes,
+then at doubling intervals up to once an hour; any report resets this. Reports
+are event-driven: a doorbell may legitimately be quiet for many minutes, so
+silence never raises a Repair. The
 forwarding diagnostic is on after a recent report and unknown after a quiet
 period; a tunnel disconnection reports off. Keepalive replies confirm
 the tunnel connection, not a periodic device-report contract.
@@ -107,7 +110,10 @@ Older versions treated five minutes without reports as a forwarding failure
 and raised a Repair after three subscription retries. This inference is not
 valid for event-driven sources such as the G4 doorbell. Those warnings are
 retired when the integration loads; report silence alone no longer causes
-subscription retries or a recommendation to reboot or reset the hub.
+a recommendation to reboot or reset the hub. Silence still triggers a
+backed-off subscription re-arm (5 minutes, doubling to at most once an hour),
+because re-subscribing is harmless and recovers a hub that stopped forwarding
+while still answering keepalives.
 
 The transport watchdog is still active: if no frames (including keepalive
 replies) arrive for more than three keepalive intervals, the tunnel is closed
@@ -116,11 +122,12 @@ re-arming and standalone-device topology recovery are also retained.
 
 The forwarding diagnostic remains available even when the tunnel is down,
 so it can show **off** for that observed failure. **On** means a recent device
-report was observed in this session; **unknown** means the tunnel is connected
+report was observed in this session, whatever the topology; **unknown** means the tunnel is connected
 but there is no recent forwarding evidence. This cannot distinguish a quiet
 event source from a hub whose report forwarding is wedged while it still
 answers keepalives. Neither a successful read response nor a cloud subscription
-response proves unsolicited report delivery. Detecting that failure requires
+response (including the automatic silence re-arm) proves unsolicited report
+delivery. Detecting that failure requires
 a known event or a device-specific, verified periodic-report contract; no such
 contract is assumed for a doorbell.
 

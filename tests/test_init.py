@@ -1442,7 +1442,8 @@ async def test_setup_skips_composite_with_unknown_codec(
 async def test_quiet_event_stream_does_not_rearm_or_raise_repair(
     hass, patch_clientsession,
 ) -> None:
-    """Connected keepalives plus a silent event source do not imply a stall."""
+    """Keepalives right after setup on a silent event source neither re-arm
+    (the setup subscribe starts the backoff clock) nor raise a Repair."""
     from custom_components.aqara_lanlink.hub.coordinator import HubCoordinator
     from custom_components.aqara_lanlink.hub.protocol import LANLINK_CMD_KEEPALIVE_DONE
 
@@ -1479,3 +1480,141 @@ async def test_quiet_event_stream_does_not_rearm_or_raise_repair(
         delete_issue.assert_called_with(
             hass, "aqara_lanlink", f"push_stalled_{entry.entry_id}",
         )
+
+
+async def _setup_quiet_hub(hass, *, silence: float):
+    entry = _hub_entry(hass)
+    sub = _make_subentry(
+        subentry_id="s", did="lumi1.G4", model="lumi.camera.agl002",
+    )
+    _attach_subentries(entry, {sub.subentry_id: sub})
+    coord = _make_coordinator_mock()
+    coord.lanlink_topology_dids = frozenset({"lumi1.G4"})
+    coord.connected = True
+    coord.seconds_since_last_report = lambda: silence
+    cloud = MagicMock()
+    cloud.query_device_traits = AsyncMock(return_value=[])
+    with (
+        patch("custom_components.aqara_lanlink.HubCoordinator", return_value=coord),
+        patch("custom_components.aqara_lanlink.AqaraCloudClient", return_value=cloud),
+        patch.object(
+            hass.config_entries, "async_forward_entry_setups",
+            new=AsyncMock(return_value=True),
+        ),
+    ):
+        await async_setup_entry(hass, entry)
+    return entry, coord, cloud
+
+
+@pytest.mark.asyncio
+async def test_silence_rearm_backs_off_and_never_raises_repair(
+    hass, patch_clientsession, monkeypatch,
+) -> None:
+    """A connected hub that stays silent is re-armed at BASE, then at doubling
+    intervals capped at MAX. No Repair is ever raised."""
+    from custom_components.aqara_lanlink import _silence_rearm_tick
+    from custom_components.aqara_lanlink.const import (
+        PUSH_SILENCE_REARM_BASE_SECONDS as BASE,
+        PUSH_SILENCE_REARM_MAX_SECONDS as MAX,
+    )
+
+    clock = [1000.0]
+    monkeypatch.setattr(
+        "custom_components.aqara_lanlink.monotonic", lambda: clock[0],
+    )
+    entry, coord, cloud = await _setup_quiet_hub(hass, silence=1e6)
+    assert entry.runtime_data.last_rearm_at == 1000.0
+
+    def passes() -> int:
+        return cloud.query_device_traits.await_count
+
+    with patch(
+        "custom_components.aqara_lanlink.ir.async_create_issue",
+    ) as create_issue:
+        # Inside the first window: no re-arm.
+        clock[0] += BASE - 1
+        before = passes()
+        await _silence_rearm_tick(hass, entry)
+        assert passes() == before
+
+        # Walk the backoff: each re-arm fires exactly at its interval.
+        expected = [min(BASE * 2 ** n, MAX) for n in range(6)]
+        clock[0] = 1000.0
+        for interval in expected:
+            clock[0] += interval - 1
+            before = passes()
+            await _silence_rearm_tick(hass, entry)
+            assert passes() == before, interval
+            clock[0] += 1
+            await _silence_rearm_tick(hass, entry)
+            assert passes() > before, interval
+        assert entry.runtime_data.silence_rearm_interval == MAX
+        create_issue.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_silence_rearm_backoff_resets_on_report(
+    hass, patch_clientsession, monkeypatch,
+) -> None:
+    from custom_components.aqara_lanlink import _silence_rearm_tick
+    from custom_components.aqara_lanlink.const import (
+        PUSH_SILENCE_REARM_BASE_SECONDS as BASE,
+    )
+
+    clock = [1000.0]
+    monkeypatch.setattr(
+        "custom_components.aqara_lanlink.monotonic", lambda: clock[0],
+    )
+    entry, coord, cloud = await _setup_quiet_hub(hass, silence=1e6)
+    clock[0] += BASE
+    await _silence_rearm_tick(hass, entry)
+    assert entry.runtime_data.silence_rearm_interval == 2 * BASE
+
+    coord.seconds_since_last_report = lambda: 1.0  # a report arrived
+    await _silence_rearm_tick(hass, entry)
+    assert entry.runtime_data.silence_rearm_interval == BASE
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("connected", "topology"),
+    [(False, frozenset({"lumi1.G4"})), (True, frozenset())],
+)
+async def test_silence_rearm_skips_disconnected_or_empty_topology(
+    hass, patch_clientsession, monkeypatch, connected, topology,
+) -> None:
+    from custom_components.aqara_lanlink import _silence_rearm_tick
+
+    clock = [1000.0]
+    monkeypatch.setattr(
+        "custom_components.aqara_lanlink.monotonic", lambda: clock[0],
+    )
+    entry, coord, cloud = await _setup_quiet_hub(hass, silence=1e6)
+    coord.connected = connected
+    coord.lanlink_topology_dids = topology
+    clock[0] += 1e5
+    before = cloud.query_device_traits.await_count
+    await _silence_rearm_tick(hass, entry)
+    assert cloud.query_device_traits.await_count == before
+
+
+@pytest.mark.asyncio
+async def test_keepalive_hook_drives_silence_rearm(
+    hass, patch_clientsession, monkeypatch,
+) -> None:
+    """Setup wires on_keepalive to the silence re-arm tick."""
+    from custom_components.aqara_lanlink.const import (
+        PUSH_SILENCE_REARM_BASE_SECONDS as BASE,
+    )
+
+    clock = [1000.0]
+    monkeypatch.setattr(
+        "custom_components.aqara_lanlink.monotonic", lambda: clock[0],
+    )
+    entry, coord, cloud = await _setup_quiet_hub(hass, silence=1e6)
+    assert callable(coord.on_keepalive)
+    clock[0] += BASE
+    before = cloud.query_device_traits.await_count
+    coord.on_keepalive()
+    await hass.async_block_till_done()
+    assert cloud.query_device_traits.await_count > before

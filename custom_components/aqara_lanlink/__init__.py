@@ -11,6 +11,11 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+# Import `monotonic` by name, NOT `import time`: this package has a sibling
+# `time.py` (the HA time platform), and once that submodule is imported it
+# binds as `aqara_lanlink.time`, shadowing a module-level `import time` in this
+# __init__ (they share the package namespace). Importing the function avoids it.
+from time import monotonic
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -40,6 +45,8 @@ from .const import (
     DOMAIN,
     PHONE_ID_NAMESPACE,
     PLATFORMS,
+    PUSH_SILENCE_REARM_BASE_SECONDS,
+    PUSH_SILENCE_REARM_MAX_SECONDS,
 )
 from .device import registry
 from .device import catalog as device_catalog
@@ -99,8 +106,14 @@ class AqaraLanLinkRuntimeData:
     subscription_targets: list[tuple[Device, Mapping[str, Any], str, str]] = field(
         default_factory=list,
     )
-    # Coalesce concurrent session-up and topology-growth subscription passes.
+    # Coalesce concurrent session-up, topology-growth and silence re-arm passes.
     rearm_in_flight: bool = False
+    # Monotonic time of the last subscription arm (setup or any re-arm). The
+    # silence re-arm waits ``silence_rearm_interval`` after it.
+    last_rearm_at: float = 0.0
+    # Current silence re-arm backoff; doubles per silence re-arm up to
+    # PUSH_SILENCE_REARM_MAX_SECONDS and resets once a report arrives.
+    silence_rearm_interval: float = PUSH_SILENCE_REARM_BASE_SECONDS
     # Snapshot of entry.options taken at setup. The update listener compares
     # against it so a data-only write (e.g. persisting the rediscovered LANLink
     # endpoint) does not trigger a full reload -- only an actual options change
@@ -320,6 +333,7 @@ async def _rearm_subscriptions(
     if data.rearm_in_flight:
         return
     data.rearm_in_flight = True
+    data.last_rearm_at = monotonic()
     try:
         cloud_auth_failed = False
         for device, merged_traits, did, model in data.subscription_targets:
@@ -334,6 +348,50 @@ async def _rearm_subscriptions(
             )
     finally:
         data.rearm_in_flight = False
+
+
+async def _silence_rearm_tick(
+    hass: HomeAssistant, entry: "AqaraLanLinkConfigEntry",
+) -> None:
+    """Re-arm the subscription of a connected, quiet hub, with backoff.
+
+    Driven off the keepalive cycle. Covers a hub that stops forwarding while
+    the tunnel stays up, which neither session-up nor topology growth catches.
+    Silence is not treated as a fault: no Repair is raised and the re-arm
+    interval doubles (BASE to MAX) while silence persists, so a legitimately
+    quiet hub costs at most one subscribe pass per MAX seconds.
+    """
+    data = getattr(entry, "runtime_data", None)
+    if data is None:
+        return
+    coordinator = data.hub
+    if not coordinator.connected or not coordinator.lanlink_topology_dids:
+        # Disconnect and empty topology are owned by the session-up and
+        # topology-growth re-arm paths.
+        return
+    silence = coordinator.seconds_since_last_report()
+    if silence < PUSH_SILENCE_REARM_BASE_SECONDS:
+        data.silence_rearm_interval = PUSH_SILENCE_REARM_BASE_SECONDS
+        return
+    if data.rearm_in_flight:
+        return
+    if monotonic() - data.last_rearm_at < data.silence_rearm_interval:
+        return
+    log = (
+        _LOGGER.info
+        if data.silence_rearm_interval <= PUSH_SILENCE_REARM_BASE_SECONDS
+        else _LOGGER.debug
+    )
+    log(
+        "No LANLink report for %.0fs on a connected hub (topology=%d DIDs); "
+        "re-arming push subscription, next check in %.0fs",
+        silence, len(coordinator.lanlink_topology_dids),
+        min(data.silence_rearm_interval * 2, PUSH_SILENCE_REARM_MAX_SECONDS),
+    )
+    data.silence_rearm_interval = min(
+        data.silence_rearm_interval * 2, PUSH_SILENCE_REARM_MAX_SECONDS,
+    )
+    await _rearm_subscriptions(hass, entry)
 
 
 async def _build_device(
@@ -678,6 +736,16 @@ async def async_setup_entry(
             hass.async_create_task(_rearm_subscriptions(hass, entry))
 
         coordinator.on_session_up = _on_session_up
+
+        # Silence re-arm, driven off the ~10s keepalive cycle. The initial
+        # subscribe above counts as the first arm, so the backoff clock starts
+        # now rather than re-arming on the first keepalive.
+        entry.runtime_data.last_rearm_at = monotonic()
+
+        def _on_keepalive() -> None:
+            hass.async_create_task(_silence_rearm_tick(hass, entry))
+
+        coordinator.on_keepalive = _on_keepalive
 
         # Reports are event-driven; silence is not proof of failed forwarding.
         # Retire a previous silence-only Repair instead of telling users to

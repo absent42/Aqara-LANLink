@@ -149,7 +149,6 @@ class AqaraHubForwardingHealth(BinarySensorEntity):
     def is_on(self) -> bool | None:
         return forwarding_health(
             connected=bool(self._hub.connected),
-            topology_size=len(self._hub.lanlink_topology_dids),
             report_age=(self._hub.seconds_since_last_report()
                         if self._hub.has_received_report else None),
             freshness_window=PUSH_REPORT_FRESHNESS_SECONDS,

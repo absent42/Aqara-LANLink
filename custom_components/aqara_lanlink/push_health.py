@@ -3,7 +3,7 @@ from __future__ import annotations
 
 
 def forwarding_health(
-    *, connected: bool, topology_size: int,
+    *, connected: bool,
     report_age: float | None, freshness_window: float,
 ) -> bool | None:
     """Return recent push evidence, a disconnected tunnel, or unknown.
@@ -14,8 +14,9 @@ def forwarding_health(
     """
     if not connected:
         return False
-    if topology_size <= 0 or report_age is None:
-        return None
-    if report_age < freshness_window:
+    # A fresh report is direct evidence of forwarding whatever the topology
+    # says: standalone hosts and cameras can report with an empty LAN-direct
+    # topology.
+    if report_age is not None and report_age < freshness_window:
         return True
     return None
