@@ -25,6 +25,7 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.components.text import TextEntity
 from homeassistant.components.time import TimeEntity
 from homeassistant.const import EntityCategory
+from homeassistant.core import callback
 
 from ...entity import AqaraEntity
 from .codecs import CompositeField
@@ -67,6 +68,15 @@ class _CompositeBase(AqaraEntity):
         # sibling fields are only codec defaults and a write would clobber the
         # device's real value. Stay unavailable until seeded.
         return super().available and self._controller.seeded
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Opt in to in-place entity_id changes (Home Assistant 2026.11+).
+
+        Nothing here is keyed on the entity_id, so the entity keeps running
+        instead of being removed and re-added. Never called on older cores.
+        """
+        super().async_entity_id_changed(old_entity_id)
 
     async def async_added_to_hass(self) -> None:
         # write_state_if_added guards `hass is None` (parity with descriptor

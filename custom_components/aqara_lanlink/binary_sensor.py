@@ -15,7 +15,7 @@ from homeassistant.components.binary_sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_ON, EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
@@ -120,6 +120,15 @@ class AqaraBinarySensor(AqaraEntity, RestoreEntity, BinarySensorEntity):
             return
         self._attr_is_on = False
         self.write_state_if_added()
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Opt in to in-place entity_id changes (Home Assistant 2026.11+).
+
+        Nothing here is keyed on the entity_id, so the entity keeps running
+        instead of being removed and re-added. Never called on older cores.
+        """
+        super().async_entity_id_changed(old_entity_id)
 
     async def async_will_remove_from_hass(self) -> None:
         """Cancel the auto-clear timer on unload."""

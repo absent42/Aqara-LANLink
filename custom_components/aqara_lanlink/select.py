@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .device.descriptors import SelectDescriptor
@@ -159,6 +159,15 @@ class AqaraPtzPresetSelect(AqaraEntity, SelectEntity):
         self._attr_options = list(by_name)
         if self._attr_current_option not in by_name:
             self._attr_current_option = None
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Opt in to in-place entity_id changes (Home Assistant 2026.11+).
+
+        Nothing here is keyed on the entity_id, so the entity keeps running
+        instead of being removed and re-added. Never called on older cores.
+        """
+        super().async_entity_id_changed(old_entity_id)
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

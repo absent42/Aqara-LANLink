@@ -20,6 +20,7 @@ All notable changes to this project will be documented in this file.
 - Devices: deleting a sub-device from its device page reads the device's single owning entry and subentry on Home Assistant versions that have them, instead of the deprecated `config_entries_subentries` (warning since 2026.10, removed in 2027.10)
 - Repairs: new-device-capabilities, scan review and scan failure issues are tied to their config entry on Home Assistant 2026.11 and later, so removing the integration also removes them instead of leaving them behind
 - Diagnostics: device ids and device names in this integration's repair issues are redacted from diagnostics downloads on Home Assistant 2027.1 and later
+- Entities: renaming an entity's entity_id on Home Assistant 2026.11 and later changes it in place instead of removing and re-adding the entity
 
 ### Removed
 

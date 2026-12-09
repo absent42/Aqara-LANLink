@@ -14,6 +14,7 @@ from typing import Any
 
 from homeassistant.components.number import NumberMode, RestoreNumber
 from homeassistant.const import EntityCategory, UnitOfTime
+from homeassistant.core import callback
 
 from ...entity import AqaraEntity
 
@@ -41,6 +42,15 @@ class DetectionClearDelayNumber(AqaraEntity, RestoreNumber):
         )
         RestoreNumber.__init__(self)
         self._attr_native_value = DEFAULT_DETECTION_CLEAR_DELAY_S
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Opt in to in-place entity_id changes (Home Assistant 2026.11+).
+
+        Nothing here is keyed on the entity_id, so the entity keeps running
+        instead of being removed and re-added. Never called on older cores.
+        """
+        super().async_entity_id_changed(old_entity_id)
 
     async def async_added_to_hass(self) -> None:
         # AqaraEntity.async_added_to_hass is a no-op for descriptor=None
