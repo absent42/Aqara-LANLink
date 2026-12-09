@@ -75,9 +75,13 @@ The poke must reach a *quiescent* device: the firmware ignores an activation pok
 
 Activation is not durable across a hub reboot or a device power-cycle; either drops the device from the topology. `RearmManager` watches topology pushes and re-pokes a configured standalone device when it falls out of the relay cluster, using an absence debounce and a per-device cooldown (repeated pokes can themselves destabilise the relay) plus a periodic sweep for the case where a returning device emits no topology push.
 
-### Reconnect and the push-liveness watchdog
+### Reconnect and subscription re-arming
 
-When the tunnel drops, the coordinator reconnects with exponential backoff and fires `on_session_up`, which re-arms the push subscription. A separate push-liveness watchdog runs on every keepalive acknowledgement (approximately every 10 s). If the hub is connected and reports a non-empty topology but no trait report has arrived within 300 s, the watchdog re-arms the subscription. After three consecutive failed re-arms without a report resuming, the watchdog escalates to a Repair issue (`push_stalled`) advising the user to reboot the hub or check that LAN Control is enabled in the Aqara app.
+When the tunnel drops, the coordinator reconnects with exponential backoff and fires `on_session_up`, which re-arms the push subscription. Topology growth (a new DID in a topology push) also re-arms it.
+
+A hub can stop forwarding reports while still answering keepalives, which neither of those events catches. A silence re-arm runs on every keepalive acknowledgement (approximately every 10 s): if the hub is connected, reports a non-empty topology, and no report has arrived for 300 s, the subscription is re-armed. While silence continues the interval doubles, up to one re-arm per hour; any report resets it to 300 s. Reports are event-driven (a doorbell can be quiet for hours), so silence is never treated as a fault and raises no Repair.
+
+The hub forwarding diagnostic binary sensor is **on** when a report arrived in the current session within the last 300 s, **off** when the tunnel is disconnected, and **unknown** otherwise.
 
 ---
 
@@ -175,9 +179,7 @@ If a trait is visible on the wire (in push reports) but absent from HA, it is ei
 
 ## 8. Repair issues
 
-The integration raises three categories of HA Repair issues:
-
-- **`push_stalled`** -- "Aqara hub stopped sending updates." The hub is connected and reports a non-empty topology, but no trait report has arrived for an extended period. Probable causes: the LAN Control toggle in the Aqara app was disabled, or the hub needs a reboot. The watchdog re-arms the subscription automatically; the Repair is raised after three consecutive failed re-arms.
+The integration raises two categories of HA Repair issues:
 
 - **`candidate_paths`** -- "New device capabilities observed." Wire paths arrived in push reports that are not in the catalogue or overlay for the relevant model. The Fix action invokes the `aqara_lanlink.scan_device` service to perform a cloud scan and surface a review flow. See [services.md](services.md).
 

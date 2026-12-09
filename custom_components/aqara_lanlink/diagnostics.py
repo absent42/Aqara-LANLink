@@ -14,6 +14,7 @@ Each dump contains three sections:
 """
 from __future__ import annotations
 
+from time import monotonic
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
@@ -161,14 +162,23 @@ def _tunnel_health(runtime: Any) -> dict[str, Any]:
         except Exception:  # noqa: BLE001
             seconds_since = None
     topo = getattr(coord, "lanlink_topology_dids", None) or frozenset()
+    last_rearm = getattr(runtime, "last_rearm_at", None)
+    since_rearm = (
+        round(monotonic() - last_rearm, 1)
+        if isinstance(last_rearm, (int, float)) and last_rearm > 0 else None
+    )
     return {
         "connected": getattr(coord, "connected", None),
         "host_kind": getattr(runtime, "host_kind", None),
         "topology_did_count": len(topo),
         "topology_dids": sorted(topo),
         "seconds_since_last_report": seconds_since,
+        # False until a report arrives on the current session; the forwarding
+        # diagnostic reads it, so seconds_since_last_report alone can mislead.
+        "has_received_report": getattr(coord, "has_received_report", None),
         "rearm_in_flight": getattr(runtime, "rearm_in_flight", None),
-        "watchdog_last_rearm": getattr(runtime, "watchdog_last_rearm", None),
+        "seconds_since_last_rearm": since_rearm,
+        "silence_rearm_interval": getattr(runtime, "silence_rearm_interval", None),
         "subscription_target_count": len(
             getattr(runtime, "subscription_targets", None) or [],
         ),

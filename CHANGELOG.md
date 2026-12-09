@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.5.4] - Unreleased
+
+### Changed
+
+- Events: Button.ButtonEvent and Doorbell.ButtonEvent are exposed as event entities on any endpoint type, including Switch and Camera endpoints (e.g. G4 doorbells); the former button-event sensor moves from the `sensor` to the `event` domain, so automations using it must be updated (#8, thanks @copystring)
+- Hub: report silence on a connected hub triggers a backed-off subscription re-arm (5 min, doubling to at most hourly, reset by any report) instead of a fixed-interval watchdog with Repair escalation (#8, thanks @copystring)
+
+### Fixed
+
+- Hub: quiet event-driven devices no longer raise a push_stalled Repair advising a hub reboot or factory reset; existing push_stalled issues are cleared on load (#8, thanks @copystring)
+- Hub: forwarding diagnostic shows on for a recent report in the current session, off when the tunnel is down (it stays available instead of going unavailable), and unknown otherwise (#8, thanks @copystring)
+
+### Removed
+
+- Hub: push_stalled Repair issue (#8, thanks @copystring)
+
 ## [0.5.3] - 2026-08-07
 
 ### Fixed

@@ -68,11 +68,18 @@ DEFAULT_HUB_PORT = 59703
 # explicit model. Matches the G3 base hub firmware id.
 DEFAULT_HUB_MODEL = "lumi.gateway.agl004"
 
-# Push-liveness watchdog TTL (seconds). A connected hub with a populated
-# topology that goes silent past this is treated as wedged-forwarding and its
-# subscription is re-armed. Also surfaced by the tunnel-forwarding diagnostic
-# binary sensor as its staleness threshold.
-PUSH_STALL_TTL_SECONDS = 300.0
+# Window for positive evidence in the forwarding diagnostic. Outside this
+# window an event-driven stream is unknown, not failed.
+PUSH_REPORT_FRESHNESS_SECONDS = 300.0
+
+# Silence-driven subscription re-arm. A hub can stop forwarding reports while
+# still answering keepalives, which no reconnect or topology event would catch.
+# Re-subscribing is idempotent and cheap, but silence alone is not proof of a
+# fault (event-driven devices can be quiet for hours), so re-arms back off
+# exponentially from BASE to MAX while silence persists and never raise a
+# Repair. Any report resets the backoff.
+PUSH_SILENCE_REARM_BASE_SECONDS = 300.0
+PUSH_SILENCE_REARM_MAX_SECONDS = 3600.0
 
 # Aqara cloud regions, in the order the Aqara apps display them. The
 # legacy RPC `cloud_client.AREAS` table is the authoritative mapping;

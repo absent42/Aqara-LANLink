@@ -51,12 +51,13 @@ async def test_config_entry_diagnostics_dumps_overlay_and_counts(hass):
     assert "9.9.99999" in out["candidate_paths"]["lumi.test"]
 
 
-async def test_diagnostics_includes_tunnel_health(hass):
+async def test_diagnostics_includes_tunnel_health(hass, monkeypatch):
     coord = SimpleNamespace(
         connected=True,
         did="lumi1.HUB",
         lanlink_topology_dids=frozenset({"lumi1.HUB", "lumi3.cam"}),
         seconds_since_last_report=lambda: 12.5,
+        has_received_report=True,
         observed_path_cache=SimpleNamespace(
             new_paths_by_model=lambda: {},
             get_paths=lambda m: frozenset(),
@@ -65,8 +66,12 @@ async def test_diagnostics_includes_tunnel_health(hass):
     )
     runtime = SimpleNamespace(
         hub=coord, overlay=Overlay(),
-        host_kind="hub", watchdog_last_rearm=0.0, rearm_in_flight=False,
+        host_kind="hub", rearm_in_flight=False,
+        last_rearm_at=1000.0, silence_rearm_interval=600.0,
         subscription_targets=[("d", "t", "did", "model")], cloud_region="EU",
+    )
+    monkeypatch.setattr(
+        "custom_components.aqara_lanlink.diagnostics.monotonic", lambda: 1042.0,
     )
     entry = SimpleNamespace(entry_id="e1", runtime_data=runtime)
     out = await async_get_config_entry_diagnostics(hass, entry)
@@ -76,6 +81,10 @@ async def test_diagnostics_includes_tunnel_health(hass):
     assert t["host_kind"] == "hub"
     assert t["topology_did_count"] == 2
     assert t["seconds_since_last_report"] == 12.5
+    assert t["has_received_report"] is True
+    assert t["seconds_since_last_rearm"] == 42.0
+    assert t["silence_rearm_interval"] == 600.0
+    assert "watchdog_last_rearm" not in t
     assert t["subscription_target_count"] == 1
     assert t["region"] == "EU"
 
@@ -98,7 +107,7 @@ async def test_config_entry_diagnostics_redacts_topology_dids(hass):
     )
     runtime = SimpleNamespace(
         hub=coord, overlay=Overlay(),
-        host_kind="hub", watchdog_last_rearm=0.0, rearm_in_flight=False,
+        host_kind="hub", rearm_in_flight=False,
         subscription_targets=[], cloud_region="EU",
     )
     entry = SimpleNamespace(entry_id="e1", runtime_data=runtime)
