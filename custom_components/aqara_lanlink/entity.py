@@ -79,6 +79,7 @@ class AqaraEntity(Entity):
             "manufacturer": device.MANUFACTURER,
             "model": device.MODEL,
         }
+        self._device_info_kwargs = device_info_kwargs
         self._via_hub_did: str | None = None
         if own_did != hub.did:
             if _SUPPORTS_VIA_DEVICE_ID:
@@ -97,14 +98,23 @@ class AqaraEntity(Entity):
         entity is added, so its registry id can be looked up here.
         """
         info = self._attr_device_info
-        if info is None or self._via_hub_did is None or self.hass is None:
+        if self._via_hub_did is None or self.hass is None:
             return info
-        hub_device = dr.async_get(self.hass).async_get_device(
-            identifiers={(DOMAIN, self._via_hub_did)}
-        )
+        registry = dr.async_get(self.hass)
+        identifier = (DOMAIN, self._via_hub_did)
+        config_entry = getattr(self.platform, "config_entry", None)
+        by_identifier = getattr(registry, "async_get_device_by_identifier", None)
+        if by_identifier is not None and config_entry is not None:
+            # Identifiers are only unique per config entry on recent Home
+            # Assistant, where `async_get_device` is deprecated.
+            hub_device = by_identifier(identifier, config_entry.entry_id)
+        else:
+            hub_device = registry.async_get_device(identifiers={identifier})
         if hub_device is None:
             return info
-        return DeviceInfo(**info, via_device_id=hub_device.id)
+        # Rebuilt from the plain kwargs: recent Home Assistant deprecates
+        # reading a `DeviceInfo` as a mapping.
+        return DeviceInfo(**self._device_info_kwargs, via_device_id=hub_device.id)
 
     @property
     def available(self) -> bool:

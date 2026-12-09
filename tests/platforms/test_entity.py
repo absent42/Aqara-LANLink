@@ -72,6 +72,7 @@ async def test_device_info_links_via_hub_device_id(hass):
     device = make_device([desc], subentry=subentry)
     entity = AqaraEntity(hub, device, subentry, desc)
     entity.hass = hass
+    entity.platform = MagicMock(config_entry=entry)
     info = entity.device_info
     assert info["via_device_id"] == hub_device.id
     assert "via_device" not in info
@@ -98,6 +99,7 @@ async def test_device_info_registers_without_deprecated_via_device(hass):
         hub, device, subentry, descriptor=None, unique_id_suffix="camera"
     )
     entity.hass = hass
+    entity.platform = MagicMock(config_entry=entry)
     created = reg.async_get_or_create(
         config_entry_id=entry.entry_id, **entity.device_info
     )
