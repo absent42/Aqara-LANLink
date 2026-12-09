@@ -85,6 +85,16 @@ _SETTINGS_INDEX: dict[str, dict[str, "SettingSpec"]] = {}
 _COMPOSITES_INDEX: dict[str, dict[str, dict]] = {}
 # Maps model -> power_class string ("mains"/"battery"/...) or None.
 _POWER_CLASS_INDEX: dict[str, str | None] = {}
+# Maps package dir name (e.g. "plug_aeu002") -> (imported module, MODELS).
+# The user override layer (device/user_overrides.py) resolves
+# /config/aqara_lanlink/overrides/<pkg>.py through this map.
+_PACKAGES: dict[str, tuple[object, tuple[str, ...]]] = {}
+# Result of the once-per-process user override pass (a
+# user_overrides.UserOverridesReport), or None before it has run.
+_USER_OVERRIDES_REPORT: object | None = None
+# Maps model -> wire paths a user override file names in OVERRIDES. The scan
+# overlay yields at these paths (build_descriptors), so the local file wins.
+_USER_OVERRIDE_PATHS: dict[str, frozenset[str]] = {}
 
 
 def _put_trait(model: str, trait_id: str, spec: "TraitSpec") -> None:
@@ -97,6 +107,19 @@ def _put_trait(model: str, trait_id: str, spec: "TraitSpec") -> None:
     """
     _TRAIT_INDEX[(model, trait_id)] = spec
     _TRAITS_BY_MODEL.setdefault(model, {})[trait_id] = spec
+
+
+def _set_model_traits(model: str, traits: dict[str, "TraitSpec"]) -> None:
+    """Replace every trait of `model` in both indices with `traits`.
+
+    Used by the user override layer, which can drop traits as well as
+    replace them, so the old per-model entries are removed first.
+    """
+    for trait_id in _TRAITS_BY_MODEL.get(model, {}):
+        _TRAIT_INDEX.pop((model, trait_id), None)
+    _TRAITS_BY_MODEL[model] = {}
+    for trait_id, spec in traits.items():
+        _put_trait(model, trait_id, spec)
 
 
 def register_device(*models: str) -> Callable[[type[Device]], type[Device]]:
@@ -182,7 +205,7 @@ def noise_override_for_model(model: str) -> frozenset[int]:
 
 def reset_for_tests() -> None:
     """Clear discovery state. Tests only -- production never calls this."""
-    global _discovered
+    global _discovered, _USER_OVERRIDES_REPORT
     _BY_MODEL.clear()
     _TRAIT_INDEX.clear()
     _TRAITS_BY_MODEL.clear()
@@ -197,6 +220,9 @@ def reset_for_tests() -> None:
     _SETTINGS_INDEX.clear()
     _COMPOSITES_INDEX.clear()
     _POWER_CLASS_INDEX.clear()
+    _PACKAGES.clear()
+    _USER_OVERRIDE_PATHS.clear()
+    _USER_OVERRIDES_REPORT = None
     _discovered = False
 
 
@@ -259,6 +285,8 @@ def _ensure_discovered() -> None:
         _DISPLAY_INDEX.clear()
         _ALLOW_UNAUTHORED_INDEX.clear()
         _NOISE_OVERRIDE_INDEX.clear()
+        _PACKAGES.clear()
+        _USER_OVERRIDE_PATHS.clear()
         raise
     _discovered = True
 
@@ -275,6 +303,7 @@ def _index_package(mod: object, pkg_name: str) -> None:
     models = _validate_models(mod, pkg_name)
     if models is None:
         return
+    _PACKAGES[pkg_name.rsplit(".", 1)[-1]] = (mod, models)
     _populate_display(mod, pkg_name, models)
     _populate_model_indices(mod, pkg_name, models)
 
