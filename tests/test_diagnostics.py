@@ -153,3 +153,85 @@ def test_issue_keys_to_redact_cover_identifying_issue_fields():
 
     assert isinstance(ISSUE_KEYS_TO_REDACT, set)
     assert {"did", "details"} <= ISSUE_KEYS_TO_REDACT
+
+
+
+async def test_downloaded_diagnostics_issues_carry_no_did(hass, hass_client):
+    """Core exports this integration's repair issues in diagnostics, with
+    their ids unredacted. No exported issue may carry an Aqara did."""
+    from unittest.mock import patch
+
+    from homeassistant.helpers import issue_registry as ir
+    from homeassistant.setup import async_setup_component
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant_custom_component.components.diagnostics import (
+        _get_diagnostics_for_config_entry,
+    )
+
+    from custom_components.aqara_lanlink import _register_candidate_paths_issue
+    from custom_components.aqara_lanlink.const import DOMAIN
+    from custom_components.aqara_lanlink.services.scan_device import (
+        _create_failure_issue,
+    )
+
+    did = "lumi.54ef44100012abcd"
+    device_id = "0123456789abcdef0123456789abcdef"
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    hass.config.components.add(DOMAIN)
+    assert await async_setup_component(hass, "repairs", {})
+
+    _create_failure_issue(hass, entry.entry_id, device_id, did, "query failed")
+    cache = SimpleNamespace(
+        new_paths_by_device=lambda: [
+            {"did": did, "model": "lumi.test", "paths": ["9.9.99999"]}
+        ],
+        new_paths_count=lambda: 1,
+    )
+    _register_candidate_paths_issue(hass, entry.entry_id, cache)
+    assert len(ir.async_get(hass).issues) == 2
+
+    with patch(
+        "custom_components.aqara_lanlink.diagnostics."
+        "async_get_config_entry_diagnostics",
+        return_value={},
+    ):
+        payload = await _get_diagnostics_for_config_entry(hass, hass_client, entry)
+
+    if "issues" not in payload:
+        pytest.skip("this core does not export repair issues in diagnostics")
+    exported = {issue["issue_id"] for issue in payload["issues"]}
+    assert f"scan_failure_{entry.entry_id}_{device_id}" in exported
+    assert f"candidate_paths_{entry.entry_id}" in exported
+    assert did not in str(payload["issues"])
+
+
+async def test_legacy_scan_issue_ids_with_did_are_removed(hass):
+    """Scan issues keyed on the did by earlier releases are deleted; ones
+    keyed on a device id, and other entries' issues, are kept."""
+    from homeassistant.helpers import issue_registry as ir
+
+    from custom_components.aqara_lanlink.const import DOMAIN
+    from custom_components.aqara_lanlink.issues import (
+        async_remove_legacy_scan_issues,
+    )
+
+    device_id = "0123456789abcdef0123456789abcdef"
+    ids = [
+        "scan_review_E1_lumi1.54ef44100012abcd",
+        "scan_failure_E1_lumi.54ef44100012abcd",
+        f"scan_review_E1_{device_id}",
+        f"scan_failure_E1_{device_id}",
+        "scan_review_E2_lumi1.54ef44100012abcd",
+        "candidate_paths_E1",
+    ]
+    for issue_id in ids:
+        ir.async_create_issue(
+            hass, DOMAIN, issue_id, is_fixable=False, is_persistent=False,
+            severity=ir.IssueSeverity.WARNING, translation_key="scan_failure",
+        )
+
+    async_remove_legacy_scan_issues(hass, "E1")
+
+    remaining = {issue_id for _, issue_id in ir.async_get(hass).issues}
+    assert remaining == set(ids[2:])

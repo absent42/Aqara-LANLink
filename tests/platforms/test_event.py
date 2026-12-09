@@ -314,8 +314,14 @@ def test_camera_doorbell_repeated_zero_reports_are_distinct_events(monkeypatch):
     # HA serializes EventEntity states at millisecond precision. Control time
     # so the regression tests identical wire codes, not host clock resolution
     # or the installed HA version's handling of sub-millisecond bursts.
-    clock = Mock(side_effect=[first_time, second_time])
-    monkeypatch.setattr("homeassistant.components.event.dt_util.utcnow", clock)
+    times = iter([first_time, second_time])
+    # Later reads (2027.1 reads the clock again at teardown) keep the last time.
+    clock = Mock(side_effect=lambda: next(times, second_time))
+    from homeassistant.components.event import EventEntity
+
+    # Patch the module that defines EventEntity: 2027.1 moved it from the
+    # package into event/entity.py.
+    monkeypatch.setattr(f"{EventEntity.__module__}.dt_util.utcnow", clock)
 
     trait = TraitSpec(
         id="2.170.32928", wire_path="2.170.32928", name="Button event",
@@ -366,3 +372,87 @@ def test_standard_button_event_fires_press_count_payload():
     entity.apply_value("2")
     entity._trigger_event.assert_called_with("long_press_start")
     assert entity.device_class == "button"
+
+
+def _core_has_button_triggers() -> bool:
+    """True when the core has the generic button triggers (2027.1+)."""
+    try:
+        from homeassistant.components.button.trigger import TRIGGERS
+    except ImportError:
+        return False
+    return {"pressed", "held"} <= set(TRIGGERS)
+
+
+@pytest.mark.skipif(
+    not _core_has_button_triggers(),
+    reason="core's generic button triggers arrive in 2027.1",
+)
+@pytest.mark.parametrize(
+    ("trigger", "options", "wire", "fires"),
+    [
+        ("button.pressed", {"press_count": 1}, "0", True),
+        ("button.pressed", {"press_count": 1}, "1", False),
+        ("button.pressed", {"press_count": 2}, "1", True),
+        ("button.pressed", {"press_count": 2}, "0", False),
+        ("button.pressed", {"press_count": 3}, "1", False),
+        ("button.held", None, "2", True),
+        ("button.held", None, "0", False),
+    ],
+)
+async def test_core_button_triggers_fire_for_aqara_button_events(
+    hass, trigger, options, wire, fires,
+):
+    """Core's generic button triggers fire for the standard event types and
+    press_count payload an Aqara button event entity reports."""
+    from homeassistant.core import callback
+    from homeassistant.helpers.trigger import (
+        async_initialize_triggers,
+        async_validate_trigger_config,
+    )
+    from pytest_homeassistant_custom_component.common import (
+        MockConfigEntry,
+        MockEntityPlatform,
+    )
+
+    from custom_components.aqara_lanlink.const import DOMAIN
+    from custom_components.aqara_lanlink.device.device_types._events import (
+        button_event_descriptor,
+    )
+
+    desc = button_event_descriptor(TraitSpec(
+        id="2.135.32928", wire_path="2.135.32928",
+        function_code="Button", trait_code="ButtonEvent",
+        name="ButtonEvent", data_type="enum",
+        readable=False, subscribable=True, endpoint_id=2,
+        enum_values={"0": "Single press", "1": "Double press", "2": "Long press"},
+    ))
+    sub = make_subentry()
+    entity = AqaraEvent(make_hub(), make_device([desc], subentry=sub), sub, desc)
+    entity.entity_id = "event.aqara_button"
+    platform = MockEntityPlatform(hass, domain="event", platform_name=DOMAIN)
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    platform.config_entry = entry
+    await platform.async_add_entities([entity])
+
+    calls: list[str] = []
+
+    @callback
+    def action(run_variables, context=None):
+        calls.append(run_variables["trigger"]["entity_id"])
+
+    config = {"platform": trigger, "target": {"entity_id": entity.entity_id}}
+    if options is not None:
+        config["options"] = options
+    validated = await async_validate_trigger_config(hass, [config])
+    unsub = await async_initialize_triggers(
+        hass, validated, action, domain="test", name="test",
+        log_cb=lambda *args, **kwargs: None,
+    )
+
+    entity.apply_value(wire)
+    await hass.async_block_till_done()
+
+    assert calls == ([entity.entity_id] if fires else [])
+    if unsub is not None:
+        unsub()

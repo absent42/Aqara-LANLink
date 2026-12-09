@@ -31,7 +31,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_interval
 
-from .issues import entry_issue_kwargs
+from .issues import async_remove_legacy_scan_issues, entry_issue_kwargs
 from .const import (
     CONF_AQARA_REGION,
     CONF_AQARA_TOKEN,
@@ -594,6 +594,7 @@ async def async_setup_entry(
     ir.async_delete_issue(
         hass, DOMAIN, f"candidate_paths_{entry.entry_id}",
     )
+    async_remove_legacy_scan_issues(hass, entry.entry_id)
     coordinator.start()
     try:
         await coordinator.wait_connected(timeout=30.0)

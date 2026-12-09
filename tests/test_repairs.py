@@ -19,10 +19,11 @@ async def test_async_create_fix_flow_returns_scan_review_flow():
     hass = MagicMock()
     flow = await async_create_fix_flow(
         hass,
-        issue_id="scan_review_abc123_lumi1.device",
+        issue_id="scan_review_abc123_dev1",
         data={"entry_id": "abc123", "did": "lumi1.device", "model": "lumi.test", "report": []},
     )
     assert isinstance(flow, _ScanReviewFlow)
+    assert flow._issue_id == "scan_review_abc123_dev1"
     assert flow._entry_id == "abc123"
     assert flow._did == "lumi1.device"
 
@@ -55,7 +56,7 @@ async def test_scan_review_flow_init_renders_summary(hass):
     step renders a multi-select form whose options are the gap entries.
     """
     flow = _ScanReviewFlow(
-        entry_id="e1", did="d1", model="lumi.test",
+        issue_id="scan_review_e1_dev1", entry_id="e1", did="d1", model="lumi.test",
         report=[
             {"pid": "0.1.85", "wire_path": "4.1.85", "proposed_spec": {
                 "id": "0.1.85", "name": "Temp", "wire_path": "4.1.85",
@@ -84,7 +85,7 @@ async def test_scan_review_accept_writes_to_overlay_and_reloads(hass):
     hass.config_entries.async_get_entry = MagicMock(return_value=entry)
     hass.config_entries.async_reload = AsyncMock()
     ir.async_create_issue(
-        hass, DOMAIN, "scan_review_e1_d1",
+        hass, DOMAIN, "scan_review_e1_dev1",
         is_fixable=True, is_persistent=False,
         severity=ir.IssueSeverity.WARNING, translation_key="scan_review",
     )
@@ -114,7 +115,8 @@ async def test_scan_review_accept_writes_to_overlay_and_reloads(hass):
         },
     ]
     flow = _ScanReviewFlow(
-        entry_id="e1", did="d1", model="lumi.test", report=report,
+        issue_id="scan_review_e1_dev1", entry_id="e1", did="d1",
+        model="lumi.test", report=report,
     )
     flow.hass = hass
 
@@ -129,6 +131,6 @@ async def test_scan_review_accept_writes_to_overlay_and_reloads(hass):
     # Reload was triggered.
     hass.config_entries.async_reload.assert_awaited_once_with("e1")
     # Issue was deleted.
-    assert "scan_review_e1_d1" not in {
+    assert "scan_review_e1_dev1" not in {
         i.issue_id for i in ir.async_get(hass).issues.values()
     }

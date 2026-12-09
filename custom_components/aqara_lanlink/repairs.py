@@ -2,18 +2,19 @@
 
 Three Repair flows:
 
-- `scan_review_<entry_id>_<did>` - the user clicks Fix on a discovered
+- `scan_review_<entry_id>_<device_id>` - the user clicks Fix on a discovered
   gap report; the multi-step flow lets them pick which traits to
   accept. Accepted traits go to the local overlay; the entry reloads.
-- `scan_failure_<entry_id>_<did>` - the cloud scan failed; informational
+- `scan_failure_<entry_id>_<device_id>` - the cloud scan failed; informational
   only.
 - `candidate_paths_<entry_id>` - LANLink push observed a wire path
   absent from catalogue + overlay; one issue per entry summarising every
   affected (model, path); prompts the user to run scan_device.
 
-The `scan_*` ids carry both entry_id and did so deletion is precise;
-`candidate_paths_*` carries entry_id only because the candidate list
-collapses across all devices on the entry.
+The `scan_*` ids carry both entry_id and the Home Assistant device id so
+deletion is precise. They never carry the Aqara did: diagnostics export issue
+ids unredacted. `candidate_paths_*` carries entry_id only because the
+candidate list collapses across all devices on the entry.
 """
 from __future__ import annotations
 
@@ -37,11 +38,13 @@ class _ScanReviewFlow(RepairsFlow):
 
     def __init__(
         self,
+        issue_id: str,
         entry_id: str,
         did: str,
         model: str,
         report: list[dict],
     ) -> None:
+        self._issue_id = issue_id
         self._entry_id = entry_id
         self._did = did
         self._model = model
@@ -92,9 +95,7 @@ class _ScanReviewFlow(RepairsFlow):
 
         selected = user_input.get("selected") or []
         await self._accept(selected)
-        ir.async_delete_issue(
-            self.hass, DOMAIN, f"scan_review_{self._entry_id}_{self._did}",
-        )
+        ir.async_delete_issue(self.hass, DOMAIN, self._issue_id)
         await self.hass.config_entries.async_reload(self._entry_id)
         return self.async_create_entry(title="", data={})
 
@@ -166,6 +167,7 @@ async def async_create_fix_flow(
     """Build the appropriate fix flow for an issue id."""
     if issue_id.startswith("scan_review_") and data:
         return _ScanReviewFlow(
+            issue_id=issue_id,
             entry_id=data["entry_id"],
             did=data["did"],
             model=data["model"],

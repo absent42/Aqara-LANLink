@@ -23,13 +23,17 @@ from ..device import catalog
 from ..device.setting_discovery import extract_resource_id_map
 from ..gap_report import build_gap_report_from_cloud
 from ..hub.cloud_client import AqaraCloudAuthError
-from ..issues import entry_issue_kwargs
+from ..issues import (
+    entry_issue_kwargs,
+    scan_failure_issue_id,
+    scan_review_issue_id,
+)
 from .export_overlay import render_resource_id_map
 
 _LOGGER = logging.getLogger(__name__)
 
 
-async def _cloud_call(hass, entry, did, coro, *, op: str):
+async def _cloud_call(hass, entry, device_id, did, coro, *, op: str):
     """Await a scan cloud call, handling the two failure modes uniformly.
 
     Returns ``(result, ok)``. On an auth failure it starts HA's re-auth flow
@@ -47,7 +51,9 @@ async def _cloud_call(hass, entry, did, coro, *, op: str):
         entry.async_start_reauth(hass)
         return None, False
     except Exception as exc:  # noqa: BLE001 - cloud is external
-        _create_failure_issue(hass, entry.entry_id, did, f"{op} failed: {exc}")
+        _create_failure_issue(
+            hass, entry.entry_id, device_id, did, f"{op} failed: {exc}",
+        )
         return None, False
     return result, True
 
@@ -63,16 +69,20 @@ async def async_handle_scan(hass: HomeAssistant, call: ServiceCall) -> None:
         )
         return
     entry, did, model = resolution
+    # A new scan supersedes the outcome of the last failed one.
+    ir.async_delete_issue(
+        hass, DOMAIN, scan_failure_issue_id(entry.entry_id, device_id),
+    )
     runtime = entry.runtime_data
     cloud = runtime.cloud_client
     if cloud is None:
         _create_failure_issue(
-            hass, entry.entry_id, did, "Cloud client not available",
+            hass, entry.entry_id, device_id, did, "Cloud client not available",
         )
         return
 
     panels, ok = await _cloud_call(
-        hass, entry, did,
+        hass, entry, device_id, did,
         cloud.query_collection_panels(runtime.cloud_token, did),
         op="query_collection_panels",
     )
@@ -85,7 +95,7 @@ async def async_handle_scan(hass: HomeAssistant, call: ServiceCall) -> None:
         # prior issue and exit cleanly rather than letting
         # query_device_traits raise ValueError on empty paths.
         ir.async_delete_issue(
-            hass, DOMAIN, f"scan_review_{entry.entry_id}_{did}",
+            hass, DOMAIN, scan_review_issue_id(entry.entry_id, device_id),
         )
         _LOGGER.info(
             "scan_device: %s (model=%s) has no probe paths from panels",
@@ -93,7 +103,7 @@ async def async_handle_scan(hass: HomeAssistant, call: ServiceCall) -> None:
         )
         return
     traits_response, ok = await _cloud_call(
-        hass, entry, did,
+        hass, entry, device_id, did,
         cloud.query_device_traits(runtime.cloud_token, did, paths=list(paths)),
         op="query_device_traits",
     )
@@ -115,7 +125,7 @@ async def async_handle_scan(hass: HomeAssistant, call: ServiceCall) -> None:
         model=model,
     )
 
-    issue_id = f"scan_review_{entry.entry_id}_{did}"
+    issue_id = scan_review_issue_id(entry.entry_id, device_id)
     if not report.entries:
         # Delete any prior scan-review issue for this device - the
         # catalogue/overlay already cover the cloud's view.
@@ -275,9 +285,11 @@ def _spec_to_dict(spec) -> dict:
     }
 
 
-def _create_failure_issue(hass, entry_id: str, did: str, message: str) -> None:
+def _create_failure_issue(
+    hass, entry_id: str, device_id: str, did: str, message: str,
+) -> None:
     ir.async_create_issue(
-        hass, DOMAIN, f"scan_failure_{entry_id}_{did}",
+        hass, DOMAIN, scan_failure_issue_id(entry_id, device_id),
         is_fixable=False,
         is_persistent=False,
         severity=ir.IssueSeverity.WARNING,

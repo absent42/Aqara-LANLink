@@ -54,10 +54,13 @@ TO_REDACT = frozenset(
 )
 
 # Keys redacted in the translation_placeholders and data of this
-# integration's repair issues, which diagnostics include (Home Assistant
-# 2027.1+ reads this constant; older cores ignore it). "did" appears in the
-# scan_review and scan_failure issues; "details" is the candidate_paths
-# text, which lists device ids and the user's device names.
+# integration's repair issues when diagnostics include them (Home Assistant
+# 2027.1+ reads this constant; older cores ignore it). Core only exports those
+# fields for persistent issues, and ours are all non-persistent today, so this
+# guards any issue made persistent later. "did" appears in the scan_review and
+# scan_failure issues; "details" is the candidate_paths text, which lists
+# device ids and the user's device names. Issue ids are exported unredacted,
+# which is why they never carry a did.
 ISSUE_KEYS_TO_REDACT = {"did", "details"}
 
 

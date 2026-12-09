@@ -41,7 +41,10 @@ automatically. Ordinary `Output.OnOff` switches and writable configuration
 traits retain their existing descriptors and control paths.
 
 Button event entities use Home Assistant's standard button event types and
-the `button` device class, so the built-in button triggers work with them:
+the `button` device class, so the built-in button triggers work with them
+from Home Assistant 2027.1: "Button pressed" (with a press count of 1 or 2)
+and "Button held". On older versions, trigger on the event entity's state and
+match its `event_type` attribute.
 
 | Aqara press  | `event_type`       | Extra attribute  |
 |--------------|--------------------|------------------|

@@ -75,7 +75,7 @@ def test_scan_failure_issue_is_tied_to_entry(monkeypatch):
         monkeypatch,
         "custom_components.aqara_lanlink.services.scan_device.ir.async_create_issue",
     )
-    scan_device._create_failure_issue(MagicMock(), "E1", "lumi1.A", "boom")
+    scan_device._create_failure_issue(MagicMock(), "E1", "dev1", "lumi1.A", "boom")
 
-    assert created[0]["issue_id"] == "scan_failure_E1_lumi1.A"
+    assert created[0]["issue_id"] == "scan_failure_E1_dev1"
     assert created[0]["config_entry_id"] == "E1"
