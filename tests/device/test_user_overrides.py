@@ -192,6 +192,20 @@ def test_invalid_files_raise(tmp_path, src, message):
         _load(tmp_path, src)
 
 
+def test_load_writes_no_bytecode_cache(monkeypatch, tmp_path):
+    monkeypatch.setattr(sys, "dont_write_bytecode", False)
+    _load(tmp_path, "X = 1\n")
+    assert not (tmp_path / "__pycache__").exists()
+
+
+def test_load_errors_name_the_user_file(tmp_path):
+    with pytest.raises(ZeroDivisionError) as exc_info:
+        _load(tmp_path, "X = 1\nY = 1 / 0\n")
+    frame = exc_info.traceback[-1]
+    assert Path(str(frame.path)) == tmp_path / "synth_plug.py"
+    assert frame.lineno + 1 == 2
+
+
 
 def _user_file(tmp_path: Path, name: str, src: str) -> Path:
     d = tmp_path / "config" / "aqara_lanlink" / "overrides"

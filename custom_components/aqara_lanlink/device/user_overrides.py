@@ -101,9 +101,14 @@ def load_user_overrides_file(
         BASE_SETTINGS=dict(base_settings),
         DATA_DIR=data_dir,
     )
+    # Compile and exec directly instead of spec.loader.exec_module: the
+    # source loader would write a __pycache__ folder into the user's
+    # overrides folder. Bytes keep coding cookies working; the path as
+    # filename keeps tracebacks pointing at the user's file.
+    code = compile(path.read_bytes(), str(path), "exec", dont_inherit=True)
     sys.modules[spec.name] = module
     try:
-        spec.loader.exec_module(module)
+        exec(code, module.__dict__)  # noqa: S102 - user-owned config file
     finally:
         sys.modules.pop(spec.name, None)
     return UserOverrides(
