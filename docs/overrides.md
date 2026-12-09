@@ -226,11 +226,12 @@ These names are available in the file without imports:
 ```python
 from dataclasses import replace
 
+# /config/aqara_lanlink/overrides/plug_aeu002.py
 OVERRIDES = {
     # Rename one trait, keep everything else shipped.
-    "5.160.33001": replace(BASE_TRAITS["5.160.33001"], name="Detector type"),
+    "1.140.32946": replace(BASE_TRAITS["1.140.32946"], name="Energy"),
     # Hide a trait.
-    "4.219.20217": None,
+    "6.135.32928": None,
 }
 ```
 

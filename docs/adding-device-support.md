@@ -79,13 +79,14 @@ scratch. The loader replaces the generated entry at that wire path with your
 value. There is no `base` variable available inside `overrides.py`, and
 importing the loader module from within it would cause a circular import, so
 do not attempt to derive values that way.
-The easiest way to get a correct starting `TraitSpec(...)` for any trait is to
-run the `aqara_lanlink.export_overlay` service - it emits exactly this shape -
-then hand-edit the fields you want to change.
+For a trait accepted through `scan_device`, the `aqara_lanlink.export_overlay`
+service emits a draft in this shape. Complete it as described in
+[Before you open a PR](#before-you-open-a-pr) before using it.
 
 ```python
-"""Maintainer overrides for this model. Preserved across catalogue regen.
-Add entries here for V3 spec corrections, custom device_class, etc.
+"""Shipped overrides for this model, maintained in the integration repository.
+Replaced on every integration update: do not edit on a live install.
+For local changes see docs/overrides.md (Local customisation).
 """
 from custom_components.aqara_lanlink.device.traits import TraitSpec
 

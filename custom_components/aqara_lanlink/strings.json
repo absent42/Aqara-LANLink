@@ -268,7 +268,7 @@
         },
         "shipped_overrides_modified": {
             "title": "Edited Aqara overrides files will be lost on update",
-            "description": "These model overrides files inside the integration folder were edited on this install. Integration updates replace that folder, so the edits would be lost:\n\n{details}\n\nThe edits were copied to `{user_dir}`, where updates never touch them. Open each copy and delete the entries you did not write yourself, then update or reinstall the integration to restore the shipped files. This notice clears once the shipped files are unmodified."
+            "description": "These model overrides files inside the integration folder were edited on this install. Integration updates replace that folder, so the edits would be lost:\n\n{details}\n\nWhere noted above, the edits were copied to `{user_dir}`, where updates never touch them. Open each copy and delete the entries you did not write yourself, then update or reinstall the integration to restore the shipped files. This notice clears once the shipped files are unmodified."
         }
     }
 }

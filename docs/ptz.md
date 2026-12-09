@@ -176,6 +176,11 @@ Only list the sub-features the camera actually supports. The `CAPABILITIES`
 dict sits alongside the existing `OVERRIDES` dict in the same `overrides.py`
 file. See `device/models/camera_agl010/overrides.py` for a live example.
 
+To enable PTZ on your own install without waiting for a release, put the same
+`CAPABILITIES` dict in `/config/aqara_lanlink/overrides/<package>.py` instead
+of the shipped `overrides.py`, which updates replace (see
+[overrides.md](overrides.md#local-customisation)).
+
 Because PTZ is off-catalogue and uses a protocol that is specific to Aqara's
 P2P stack, you should confirm the camera actually speaks the P2P PTZ protocol
 before declaring the capability. Cameras that do not support the protocol will

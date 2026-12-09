@@ -50,7 +50,7 @@ def _render_model_section(overlay: Overlay, model: str) -> str:
         f"# {model} (model package {pkg}) - DRAFT override entries from a\n"
         f"# cloud scan, not PR-ready.\n"
         f"# Each entry has a guessed data_type and a placeholder or generic name,\n"
-        f"# and lacks endpoint_id/function_code/trait_code, platform, units and\n"
+        f"# and may lack endpoint_id/function_code/trait_code, platform, units and\n"
         f"# labels. Complete and hardware-test every entry you keep: the wire\n"
         f"# path must report over LANLink (and actuate the device, if writable).\n"
         f"# Keep locally (survives updates): /config/aqara_lanlink/overrides/"
