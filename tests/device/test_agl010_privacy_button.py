@@ -1,4 +1,4 @@
-"""camera_agl010 manual privacy mode (rid 14.62.85)."""
+"""camera_agl010 manual privacy toggle (rid 14.62.85) is a stateless button."""
 
 from __future__ import annotations
 
@@ -18,12 +18,17 @@ def _reset_catalog():
     registry.reset_for_tests()
 
 
-def test_privacy_mode_is_a_switch_next_to_the_scheduled_sleep_switch():
+def test_privacy_toggle_is_a_button_not_a_switch():
     settings = catalog.settings_for_model(_MODEL)
     toggle = settings["14.62.85"]
-    assert toggle.platform == "switch"
+    assert toggle.platform == "button"
+    assert toggle.press_value == "1"
     assert toggle.resource_code == "sleep_toggle"
-    assert (toggle.on_value, toggle.off_value) == ("1", "0")
-    # The generated catalogue's 14.125.85 is the *scheduled* sleep switch and
-    # must stay a separate entity.
+    assert toggle.name == "Toggle privacy mode"
+
+
+def test_scheduled_sleep_switch_stays_a_separate_switch():
+    # 14.125.85 is time_sleep_enable (the schedule), not the privacy state.
+    settings = catalog.settings_for_model(_MODEL)
+    assert settings["14.125.85"].platform == "switch"
     assert settings["14.125.85"].resource_code == "time_sleep_enable"

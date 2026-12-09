@@ -4,10 +4,6 @@ All notable changes to this project will be documented in this file.
 
 ## [0.5.4] - Unreleased
 
-### Added
-
-- Camera G350 (agl010): privacy mode switch (rid `14.62.85`, the same rid the G5 Pro exposes as "Camera sleep toggle"). Confirmed on a G350: privacy on stops the RTSP streams and the Aqara app shows "The device is in Privacy Mode". On this camera each write flips privacy regardless of the value, so the switch state is only reliable while it matches the camera (#11)
-
 ### Changed
 
 - Events: Button.ButtonEvent and Doorbell.ButtonEvent are exposed as event entities on any endpoint type, including Switch and Camera endpoints (e.g. G4 doorbells); the former button-event sensor moves from the `sensor` to the `event` domain, so automations using it must be updated (#8, thanks @copystring)
