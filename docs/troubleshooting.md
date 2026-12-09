@@ -69,7 +69,10 @@ G350:
 - With a shorter period, turning the switch on only takes effect during that
   period.
 
-To wake the camera, turn privacy mode off in the Aqara app. Other cameras
+To wake the camera, press the G350's "Toggle privacy mode" button, or turn
+privacy mode off in the Aqara app. The button switches privacy on or off with
+each press and shows no state, so check the camera's stream after pressing
+it. Other cameras
 probably behave the same way, but this has only been confirmed on the G350.
 Before 0.5.4 this switch was called "Timed sleep switch" on the G350 and
 "Privacy mode" on the G100 and G400.

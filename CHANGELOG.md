@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Cameras: G350 "Toggle privacy mode" button (rid `14.62.85`). Each press switches privacy mode on or off; the camera reports no reliable privacy state, so it is a button rather than a switch (#11, #15, thanks @Dlico23)
 - Cameras: new option **Python interpreter for the two-way audio bridge** sets the interpreter written into the go2rtc exec source, for a go2rtc that runs outside the Home Assistant container such as the go2rtc app. Left empty, Home Assistant's own Python is used as before. Hubs without a built-in camera now show this option when they have camera devices; an invalid stored value falls back to the default (ported from Aqara Camera 2-Way Audio)
 - Manifest: `categories` (smart home hubs, cameras) and `connectivity` (Zigbee, cloud) for Home Assistant's integration browser
 - Overrides: local per-model overrides in `/config/aqara_lanlink/overrides/<package>.py`, using the same `OVERRIDES` / `SETTINGS_OVERRIDES` / `CAPABILITIES` dicts as the shipped files. They survive integration updates and take priority over traits accepted through `scan_device`; invalid files are skipped and reported in Repairs
