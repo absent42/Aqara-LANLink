@@ -1,4 +1,4 @@
-"""camera_agl010 manual sleep toggle (rid 14.62.85)."""
+"""camera_agl010 manual privacy mode (rid 14.62.85)."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ def _reset_catalog():
     registry.reset_for_tests()
 
 
-def test_sleep_toggle_is_a_switch_next_to_the_scheduled_sleep_switch():
+def test_privacy_mode_is_a_switch_next_to_the_scheduled_sleep_switch():
     settings = catalog.settings_for_model(_MODEL)
     toggle = settings["14.62.85"]
     assert toggle.platform == "switch"

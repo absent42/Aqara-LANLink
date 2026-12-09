@@ -15,14 +15,14 @@ OVERRIDES: dict[str, TraitSpec | None] = {
     "5.160.33001": None
 }
 
-# Manual sleep toggle. Not in the generated catalogue for the G350 (14.125.85
-# here is the *scheduled* sleep switch). Same rid and name as the G5 Pro
-# (agl003). Confirmed on hardware: writing 1 stops every RTSP stream
+# Manual privacy mode. Not in the generated catalogue for the G350 (14.125.85
+# here is the *scheduled* sleep switch). Same rid as the G5 Pro's "Camera sleep
+# toggle" (agl003); the Aqara app calls this state "Privacy Mode". Confirmed on hardware: writing 1 stops every RTSP stream
 # (DESCRIBE answers 404 Stream Not Found on ch1 and ch3) and writing 0 brings
 # them back.
 SETTINGS_OVERRIDES: dict[str, SettingSpec | None] = {
     "14.62.85": SettingSpec(
-        rid="14.62.85", name="Camera sleep toggle", platform="switch",
+        rid="14.62.85", name="Privacy mode", platform="switch",
         resource_code="sleep_toggle", entity_category="config",
     ),
 }
