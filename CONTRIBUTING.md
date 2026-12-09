@@ -153,6 +153,9 @@ python3.14 -m venv .venv-latest && .venv-latest/bin/pip install -r requirements_
 .venv-latest/bin/python -m pytest tests/
 ```
 
+The Tests workflow in `.github/workflows/tests.yaml` runs the suite against
+both on every push and pull request.
+
 Newer test harnesses fail any test that opens a network socket or resolves a
 hostname, and log a warning for each deprecated core API the integration uses.
 Mock the hub coordinator, discovery and DNS instead; the `mock_setup_entry`
