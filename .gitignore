@@ -9,10 +9,6 @@ CLAUDE.md
 /tests/tools/
 /tests/legacy/
 
-# Test Hardware
-/custom_components/aqara_lanlink/device/models/camera_agl017/
-/custom_components/aqara_lanlink/device/models/gateway.agl014/
-
 # Release build (written by .github/workflows/release.yaml)
 /custom_components/aqara_lanlink/overrides_manifest.json
 

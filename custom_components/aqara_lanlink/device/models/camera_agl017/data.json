@@ -1,0 +1,581 @@
+{
+  "bundle_ids": [],
+  "device_types": [
+    "FaceScanner",
+    "GestureSensor",
+    "HumanDetector",
+    "MotionSensor",
+    "PackageDetector",
+    "PetMonitor",
+    "SoundSensor",
+    "VehicleDetector"
+  ],
+  "display_name": "Camera G510",
+  "dropped_paths": [],
+  "endpoints": {
+    "3": {
+      "deviceType": "HumanDetector"
+    },
+    "4": {
+      "deviceType": "FaceScanner"
+    },
+    "5": {
+      "deviceType": "MotionSensor"
+    },
+    "6": {
+      "deviceType": "PetMonitor"
+    },
+    "7": {
+      "deviceType": "SoundSensor"
+    },
+    "8": {
+      "deviceType": "PackageDetector"
+    },
+    "9": {
+      "deviceType": "VehicleDetector"
+    },
+    "11": {
+      "deviceType": "GestureSensor"
+    },
+    "14": {
+      "deviceType": "Camera"
+    }
+  },
+  "manufacturer": "Aqara",
+  "model": "lumi.camera.agl017",
+  "models": [
+    "lumi.camera.agl017"
+  ],
+  "regions": [],
+  "source_region": "firmware-seed",
+  "traits": {
+    "3.216.20215": {
+      "data_type": "enum",
+      "endpoint_id": 3,
+      "enum_values": {
+        "1": "Human detected"
+      },
+      "function_code": "HumanRecognition",
+      "name": "Human recognition report",
+      "readable": false,
+      "subscribable": true,
+      "trait_code": "HumanRecognitionReport"
+    },
+    "4.219.20217": {
+      "data_type": "int",
+      "endpoint_id": 4,
+      "function_code": "FaceRecognition",
+      "max_value": 1.8446744073709552e+19,
+      "min_value": 0.0,
+      "name": "Face ID report",
+      "readable": false,
+      "step": 1.0,
+      "subscribable": true,
+      "trait_code": "FaceIDReport"
+    },
+    "5.160.33000": {
+      "data_type": "bool",
+      "endpoint_id": 5,
+      "function_code": "OccupancySensing",
+      "name": "Occupancy",
+      "subscribable": true,
+      "trait_code": "Occupancy"
+    },
+    "6.218.20216": {
+      "data_type": "enum",
+      "endpoint_id": 6,
+      "enum_values": {
+        "1": "Cat detected",
+        "2": "Dog detected",
+        "3": "Cat or dog detected"
+      },
+      "function_code": "PetRecognition",
+      "name": "Pet recognition report",
+      "readable": false,
+      "subscribable": true,
+      "trait_code": "PetRecognitionReport"
+    },
+    "7.217.20214": {
+      "data_type": "enum",
+      "endpoint_id": 7,
+      "enum_values": {
+        "1": "Cry detected"
+      },
+      "function_code": "SoundDetection",
+      "name": "Anomaly sound detected",
+      "readable": false,
+      "subscribable": true,
+      "trait_code": "AnomalySoundDetected"
+    },
+    "8.223.20221": {
+      "data_type": "enum",
+      "endpoint_id": 8,
+      "enum_values": {
+        "1": "Package appeared",
+        "2": "Package disappeared"
+      },
+      "function_code": "PackageRecognition",
+      "name": "Package recognition report",
+      "readable": false,
+      "subscribable": true,
+      "trait_code": "PackageRecognitionReport"
+    },
+    "9.221.20219": {
+      "data_type": "enum",
+      "endpoint_id": 9,
+      "enum_values": {
+        "1": "Vehicle detected"
+      },
+      "function_code": "VehicleDetection",
+      "name": "Vehicle detected",
+      "readable": false,
+      "subscribable": true,
+      "trait_code": "VehicleDetected"
+    },
+    "11.220.20218": {
+      "data_type": "enum",
+      "endpoint_id": 11,
+      "enum_values": {
+        "10": "Good",
+        "101": "Two both hands",
+        "102": "Four both hands",
+        "103": "Five both hands",
+        "104": "Eight both hands",
+        "2": "Two",
+        "4": "Four",
+        "5": "Five",
+        "6": "Eight"
+      },
+      "function_code": "GestureRecognition",
+      "name": "Gesture recognition report",
+      "readable": false,
+      "subscribable": true,
+      "trait_code": "GestureRecognitionReport"
+    }
+  },
+  "whitelabels": {},
+  "settings": {
+    "4.50.85": {
+      "name": "Motion detection recording switch",
+      "entity_category": "config",
+      "resource_code": "md_record_enable",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "4.51.85": {
+      "name": "Motion detection push switch",
+      "entity_category": "config",
+      "resource_code": "md_push_enable",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "4.54.85": {
+      "name": "Face recognition recording switch",
+      "entity_category": "config",
+      "resource_code": "face_record_enable",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "4.55.85": {
+      "name": "Face recognition push switch",
+      "entity_category": "config",
+      "resource_code": "face_push_enable",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "4.56.85": {
+      "name": "Human detection recording switch",
+      "entity_category": "config",
+      "resource_code": "body_record_enable",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "4.57.85": {
+      "name": "Human detection push switch",
+      "entity_category": "config",
+      "resource_code": "body_push_enable",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "4.58.85": {
+      "name": "Pet detection recording switch",
+      "entity_category": "config",
+      "resource_code": "pet_record_enable",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "4.59.85": {
+      "name": "Pet detection push switch",
+      "entity_category": "config",
+      "resource_code": "pet_push_enable",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "4.60.85": {
+      "name": "Logo watermark",
+      "entity_category": "config",
+      "resource_code": "Logo watermark",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "4.63.85": {
+      "name": "Disable audio recording",
+      "entity_category": "config",
+      "resource_code": "Disable audio recording",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "4.88.85": {
+      "name": "Lens Obstruction Detection",
+      "entity_category": "config",
+      "resource_code": "Lens Obstruction Detection",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "4.92.85": {
+      "entity_category": "config",
+      "name": "Package-recognition recording switch",
+      "off_value": "0",
+      "on_value": "1",
+      "platform": "switch",
+      "resource_code": "package_detect_record_enable"
+    },
+    "4.93.85": {
+      "entity_category": "config",
+      "name": "Package-recognition push switch",
+      "off_value": "0",
+      "on_value": "1",
+      "platform": "switch",
+      "resource_code": "package_detect_push_enable"
+    },
+    "4.94.85": {
+      "name": "Package Detection",
+      "entity_category": "config",
+      "resource_code": "Package Detection",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "4.95.85": {
+      "name": "Lens Obstruction Cloud Event Video",
+      "entity_category": "config",
+      "resource_code": "lens_obstruction_cloud_video",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "4.96.85": {
+      "name": "Lens Obstruction Notification",
+      "entity_category": "config",
+      "resource_code": "lens_obstruction_notification",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "4.97.85": {
+      "entity_category": "config",
+      "name": "Vehicle-recognition recording switch",
+      "off_value": "0",
+      "on_value": "1",
+      "platform": "switch",
+      "resource_code": "vehicle_record_enable"
+    },
+    "4.98.85": {
+      "entity_category": "config",
+      "name": "Vehicle-recognition push switch",
+      "off_value": "0",
+      "on_value": "1",
+      "platform": "switch",
+      "resource_code": "vehicle_push_enable"
+    },
+    "4.99.85": {
+      "name": "Anti-Theft Lock",
+      "entity_category": "config",
+      "resource_code": "Anti-Theft Lock",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "4.197.85": {
+      "name": "AI Video Search",
+      "entity_category": "config",
+      "resource_code": "ai_video_search",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "4.198.85": {
+      "name": "AI Video Summary",
+      "entity_category": "config",
+      "resource_code": "ai_video_summary",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "14.4.85": {
+      "name": "OSD time watermark",
+      "entity_category": "config",
+      "resource_code": "osd_enable",
+      "platform": "text"
+    },
+    "14.10.85": {
+      "name": "Hub language",
+      "entity_category": "config",
+      "resource_code": "gateway_language",
+      "platform": "select",
+      "enum_values": {
+        "0": "default",
+        "1": "Chinese",
+        "2": "English",
+        "3": "Cantonese",
+        "4": "Spanish",
+        "5": "Russian",
+        "6": "Korean",
+        "7": "Brazilian",
+        "8": "German",
+        "9": "French",
+        "10": "Italian",
+        "11": "Japanese"
+      }
+    },
+    "14.11.85": {
+      "name": "System Volume",
+      "entity_category": "config",
+      "resource_code": "system_volume",
+      "platform": "number",
+      "is_float": false
+    },
+    "14.70.85": {
+      "name": "Motion detection switch",
+      "entity_category": "config",
+      "resource_code": "mdtrigger_enable",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "14.72.85": {
+      "name": "Lens Obstruction Time Interval",
+      "entity_category": "config",
+      "resource_code": "Lens Obstruction Time Interval",
+      "platform": "number",
+      "is_float": false,
+      "min": 15,
+      "max": 600,
+      "unit": "s"
+    },
+    "14.73.85": {
+      "name": "Infrared Night Vision",
+      "entity_category": "config",
+      "resource_code": "ir_cut",
+      "platform": "select",
+      "enum_values": {
+        "0": "Always off",
+        "1": "Always on",
+        "2": "Auto-switching"
+      }
+    },
+    "14.75.85": {
+      "name": "Face Detection",
+      "entity_category": "config",
+      "resource_code": "Face Detection",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "14.77.85": {
+      "name": "Person Detection",
+      "entity_category": "config",
+      "resource_code": "Person Detection",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "14.78.85": {
+      "name": "Animal Detection",
+      "entity_category": "config",
+      "resource_code": "pets_detect_enable",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "14.84.85": {
+      "name": "Lens Obstruction Sensitivity",
+      "entity_category": "config",
+      "resource_code": "Lens Obstruction Sensitivity",
+      "platform": "select",
+      "enum_values": {
+        "0": "Low",
+        "1": "Medium",
+        "2": "High"
+      }
+    },
+    "14.104.85": {
+      "name": "Motion detection sensitivity",
+      "entity_category": "config",
+      "resource_code": "md_sensivity",
+      "platform": "select",
+      "enum_values": {
+        "0": "low",
+        "1": "mid",
+        "2": "high"
+      }
+    },
+    "14.105.85": {
+      "name": "Motion detection interval",
+      "entity_category": "config",
+      "resource_code": "md_interval",
+      "platform": "number",
+      "is_float": false
+    },
+    "14.114.85": {
+      "name": "Person Detection Interval",
+      "entity_category": "config",
+      "resource_code": "body_interval",
+      "platform": "number",
+      "is_float": false
+    },
+    "14.116.85": {
+      "name": "Animal Detection Time Interval",
+      "entity_category": "config",
+      "resource_code": "pet_interval",
+      "platform": "number",
+      "is_float": false
+    },
+    "14.120.85": {
+      "name": "Power Frequency",
+      "platform": "select",
+      "entity_category": "config",
+      "enum_values": {
+        "0": "50hz",
+        "1": "60hz"
+      }
+    },
+    "14.134.85": {
+      "name": "Timestamp format",
+      "platform": "select",
+      "entity_category": "config",
+      "enum_values": {
+        "%Y-%m-%d %H:%M:%S": "Y-M-D h:m:s",
+        "%m-%d-%Y %H:%M:%S": "M-D-Y h:m:s",
+        "%d-%m-%Y %H:%M:%S": "D-M-Y h:m:s"
+      }
+    },
+    "14.136.85": {
+      "name": "Person Detection Sensitivity",
+      "entity_category": "config",
+      "resource_code": "Person Detection Sensitivity",
+      "platform": "select",
+      "enum_values": {
+        "0": "Low",
+        "1": "Medium",
+        "2": "High"
+      }
+    },
+    "14.137.85": {
+      "name": "Animal Detection Sensitivity",
+      "entity_category": "config",
+      "resource_code": "pet_sensivity",
+      "platform": "select",
+      "enum_values": {
+        "0": "Low",
+        "1": "Medium",
+        "2": "High"
+      }
+    },
+    "14.148.85": {
+      "entity_category": "config",
+      "enum_values": {
+        "0": "Low",
+        "1": "Medium",
+        "2": "High"
+      },
+      "name": "PIR human-body infrared detection sensitivity",
+      "platform": "select",
+      "resource_code": "pir_sensivity"
+    },
+    "14.158.85": {
+      "name": "Spotlight",
+      "entity_category": "config",
+      "resource_code": "Spotlight",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "14.159.85": {
+      "name": "Vehicle Detection",
+      "entity_category": "config",
+      "resource_code": "Vehicle Detection",
+      "platform": "switch",
+      "on_value": "1",
+      "off_value": "0"
+    },
+    "14.161.85": {
+      "entity_category": "config",
+      "is_float": false,
+      "name": "Vehicle-recognition interval",
+      "platform": "number",
+      "resource_code": "vehicle_interval",
+      "unit": "seconds"
+    },
+    "14.163.85": {
+      "entity_category": "config",
+      "enum_values": {
+        "0": "Low",
+        "1": "Medium",
+        "2": "High"
+      },
+      "name": "Vehicle-recognition sensitivity",
+      "platform": "select",
+      "resource_code": "vehicle_detect_sensivity"
+    }
+  },
+  "composites": {
+    "14.72.700": {
+      "codec": "schedule_json",
+      "name": "Lens Obstruction Detection Period"
+    },
+    "14.77.701": {
+      "codec": "region_json",
+      "name": "Person Detection Region"
+    },
+    "14.107.85": {
+      "codec": "schedule_json",
+      "name": "Motion detection period"
+    },
+    "14.115.85": {
+      "codec": "schedule_json",
+      "name": "Person Detection Period"
+    },
+    "14.117.85": {
+      "codec": "schedule_json",
+      "name": "Animal Detection Period"
+    },
+    "14.139.85": {
+      "codec": "region_json",
+      "name": "Animal Detection Region"
+    },
+    "14.159.701": {
+      "codec": "region_json",
+      "name": "Vehicle-recognition detection region"
+    },
+    "14.162.85": {
+      "codec": "schedule_json",
+      "name": "Vehicle-recognition time period"
+    },
+    "14.193.85": {
+      "codec": "region_json",
+      "name": "Motion Detection Region"
+    }
+  }
+}
