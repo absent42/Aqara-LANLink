@@ -7,25 +7,8 @@ on a Button endpoint (config knobs, diagnostics) delegate to _fallback.
 """
 from __future__ import annotations
 
-from custom_components.aqara_lanlink.device.descriptors import EventDescriptor
-from custom_components.aqara_lanlink.device.traits import TraitSpec
-
-from ._base import _ec, make_single_trait_composer
-
-
-def button_event_descriptor(spec: TraitSpec) -> EventDescriptor:
-    """Preserve button event semantics independently of endpoint type."""
-    event_types = (
-        tuple(spec.enum_values.values()) if spec.enum_values else ("press",)
-    )
-    return EventDescriptor(
-        key=f"auto_{spec.id.replace('.', '_')}",
-        name=spec.name,
-        trigger_trait=spec,
-        event_types=event_types,
-        entity_category=_ec(spec),
-        entity_registry_enabled_default=spec.default_enabled,
-    )
+from ._base import make_single_trait_composer
+from ._events import button_event_descriptor
 
 
 compose = make_single_trait_composer(

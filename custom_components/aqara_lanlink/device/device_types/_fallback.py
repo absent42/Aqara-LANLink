@@ -18,6 +18,7 @@ from custom_components.aqara_lanlink.device.traits import TraitSpec
 
 from ._base import ComposeContext
 from ._build import build_descriptor
+from ._events import button_event_descriptor, doorbell_event_descriptor
 
 
 def compose(
@@ -40,15 +41,11 @@ def _descriptor_for_trait(wp: str, spec: TraitSpec) -> AnyDescriptor | None:
     # trait identity takes precedence over the endpoint's data_type dispatch.
     if spec.trait_code == "ButtonEvent":
         if spec.function_code == "Doorbell":
-            from .doorbell import button_event_descriptor
-
-            return button_event_descriptor(spec)
+            return doorbell_event_descriptor(spec)
         if spec.function_code == "Button":
             # Button.ButtonEvent also appears on Switch endpoints. It keeps
             # event semantics there even though the endpoint composer is a
             # switch-specific handler.
-            from .button import button_event_descriptor
-
             return button_event_descriptor(spec)
     # Press-to-trigger traits (e.g. Identify.IdentifyTime) render as a
     # stateless Button rather than the data_type-dispatched defaults
