@@ -40,6 +40,19 @@ and its `event_type` attribute. The entity changes domain from `sensor` to
 automatically. Ordinary `Output.OnOff` switches and writable configuration
 traits retain their existing descriptors and control paths.
 
+Button event entities use Home Assistant's standard button event types and
+the `button` device class, so the built-in button triggers work with them:
+
+| Aqara press  | `event_type`       | Extra attribute  |
+|--------------|--------------------|------------------|
+| Single press | `single_press`     |                  |
+| Double press | `multi_press`      | `press_count: 2` |
+| Long press   | `long_press_start` |                  |
+
+A press type with no standard equivalent keeps its Aqara name. A button
+whose press types are not declared in the catalogue fires a generic `press`.
+Doorbell buttons fire `ring`.
+
 ---
 
 ## "Cannot connect" error at setup or re-authentication

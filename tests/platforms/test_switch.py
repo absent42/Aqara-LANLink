@@ -261,6 +261,6 @@ async def test_catalogued_switch_control_and_button_reports_are_independent():
     assert switch_entity.is_on is True
     assert config_entity.is_on is False
     assert event_entity._trigger_event.call_args_list == [
-        call("Single press"),
-        call("Single press"),
+        call("single_press"),
+        call("single_press"),
     ]

@@ -337,3 +337,32 @@ def test_camera_doorbell_repeated_zero_reports_are_distinct_events(monkeypatch):
     assert event.state == second_time.isoformat(timespec="milliseconds")
     assert clock.call_count == 2
     assert event.state_attributes["event_type"] == "ring"
+
+
+def test_standard_button_event_fires_press_count_payload():
+    """Wire codes map to HA standard button types; a double press fires
+    multi_press with press_count=2, a single press fires with no payload."""
+    from custom_components.aqara_lanlink.device.device_types._events import (
+        button_event_descriptor,
+    )
+
+    desc = button_event_descriptor(TraitSpec(
+        id="2.135.32928", wire_path="2.135.32928",
+        function_code="Button", trait_code="ButtonEvent",
+        name="ButtonEvent", data_type="enum",
+        readable=False, subscribable=True, endpoint_id=2,
+        enum_values={"0": "Single press", "1": "Double press", "2": "Long press"},
+    ))
+    hub = make_hub()
+    sub = make_subentry()
+    device = make_device([desc], subentry=sub)
+    entity = AqaraEvent(hub, device, sub, desc)
+    entity._trigger_event = MagicMock()  # type: ignore[method-assign]
+
+    entity.apply_value("0")
+    entity._trigger_event.assert_called_with("single_press")
+    entity.apply_value("1")
+    entity._trigger_event.assert_called_with("multi_press", {"press_count": 2})
+    entity.apply_value("2")
+    entity._trigger_event.assert_called_with("long_press_start")
+    assert entity.device_class == "button"

@@ -6,7 +6,8 @@ One `AqaraEvent` per `EventDescriptor` per device. Two trigger modes:
   matching reports to the entity's `apply_value(raw)`, which maps the
   wire value to one of `event_types` and fires it via `_trigger_event`.
   When the trait has `enum_values` (most buttons / doorbells), the
-  mapping is wire_value -> label (e.g. "1" -> "single_press"). When the
+  mapping is wire_value -> label (e.g. "1" -> "single_press"), plus any
+  per-wire-value attributes from `wire_payloads`. When the
   trait has no enum mapping, the first declared event_type is fired
   (single-type events like a plain doorbell ring).
 
@@ -103,8 +104,11 @@ class AqaraEvent(AqaraEntity, EventEntity):
                     return
         else:
             event_type = self._attr_event_types[0]
+        payload: dict[str, Any] = desc.wire_payload(str(raw))
         if desc.value_payload_key is not None:
-            self._trigger_event(event_type, {desc.value_payload_key: str(raw)})
+            payload[desc.value_payload_key] = str(raw)
+        if payload:
+            self._trigger_event(event_type, payload)
         else:
             self._trigger_event(event_type)
         self.write_state_if_added()

@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - Events: Button.ButtonEvent and Doorbell.ButtonEvent are exposed as event entities on any endpoint type, including Switch and Camera endpoints (e.g. G4 doorbells); the former button-event sensor moves from the `sensor` to the `event` domain, so automations using it must be updated (#8, thanks @copystring)
+- Events: button event entities use Home Assistant's standard button event types with device class `button`, so core's generic button triggers work: Single press is `single_press`, Double press is `multi_press` with `press_count: 2`, Long press is `long_press_start`. Automations matching the old Aqara labels must be updated; press types with no standard equivalent keep their label
 - Hub: report silence on a connected hub triggers a backed-off subscription re-arm (5 min, doubling to at most hourly, reset by any report) instead of a fixed-interval watchdog with Repair escalation (#8, thanks @copystring)
 
 ### Fixed

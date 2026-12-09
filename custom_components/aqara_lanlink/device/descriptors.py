@@ -219,6 +219,19 @@ class EventDescriptor(EventEntityDescription):
     # unmapped code for discovery. Strict events (buttons/doorbells) leave
     # this None and keep dropping unknown values.
     unknown_event_type: str | None = None
+    # Extra event attributes per wire value, merged into the fired event's
+    # payload. Used for HA's standard multi_press type, which carries the
+    # press count: (("1", (("press_count", 2),)),) for a double press.
+    # Tuple-of-pairs, not a dict, so the descriptor stays hashable (see
+    # SelectDescriptor.options_map). Read it through wire_payload().
+    wire_payloads: tuple[tuple[str, tuple[tuple[str, Any], ...]], ...] = ()
+
+    def wire_payload(self, raw: str) -> dict[str, Any]:
+        """Extra event attributes for wire value ``raw`` (empty if none)."""
+        for wire, attrs in self.wire_payloads:
+            if wire == raw:
+                return dict(attrs)
+        return {}
 
 
 @dataclass(frozen=True, kw_only=True)
