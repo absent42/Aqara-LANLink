@@ -133,6 +133,46 @@ async def test_remove_stale_device_is_allowed_without_subentry_removal():
     assert reloaded == []
 
 
+def _split_device(config_entry_id, config_subentry_id):
+    """A device as recent cores model it: one owning entry and subentry.
+    Reading the old config_entries_subentries there is deprecated, so the
+    double raises if the hook touches it."""
+
+    class _Device:
+        identifiers: set = set()
+
+        @property
+        def config_entries_subentries(self):
+            raise AssertionError("deprecated config_entries_subentries read")
+
+    device = _Device()
+    device.config_entry_id = config_entry_id
+    device.config_subentry_id = config_subentry_id
+    return device
+
+
+@pytest.mark.parametrize(
+    ("owner", "subentry", "expected", "expect_removed"),
+    [
+        ("E1", "sub1", True, ["sub1"]),   # live sub-device -> subentry removed
+        ("E1", None, False, []),          # hub / self-device -> refused
+        ("E1", "ghost", True, []),        # stale leftover -> purge allowed
+        ("OTHER", "sub1", True, []),      # owned by another entry -> allowed
+    ],
+)
+async def test_remove_device_uses_owner_fields_on_recent_cores(
+    owner, subentry, expected, expect_removed,
+):
+    from custom_components.aqara_lanlink import async_remove_config_entry_device
+
+    hass, entry, (removed, reloaded) = _remove_hook_env(subentries=("sub1",))
+    device = _split_device(owner, subentry)
+
+    assert await async_remove_config_entry_device(hass, entry, device) is expected
+    assert removed == expect_removed
+    assert reloaded == (["E1"] if expect_removed else [])
+
+
 async def test_remove_device_not_linked_to_entry_is_allowed():
     from custom_components.aqara_lanlink import async_remove_config_entry_device
 

@@ -1211,6 +1211,23 @@ async def async_unload_entry(
     return unload_ok
 
 
+def _device_subentry_ids(
+    device_entry: dr.DeviceEntry, entry_id: str,
+) -> set[str | None]:
+    """Subentry ids through which ``entry_id`` owns ``device_entry``.
+
+    Recent cores give each device one owning entry and subentry
+    (``config_entry_id`` / ``config_subentry_id``) and deprecate reading
+    ``config_entries_subentries`` (removed in 2027.10). Older cores, which
+    lack the single-owner fields, keep the mapping.
+    """
+    if hasattr(device_entry, "config_subentry_id"):
+        if device_entry.config_entry_id != entry_id:
+            return set()
+        return {device_entry.config_subentry_id}
+    return set(device_entry.config_entries_subentries.get(entry_id, set()))
+
+
 async def async_remove_config_entry_device(
     hass: HomeAssistant,
     config_entry: AqaraLanLinkConfigEntry,
@@ -1232,7 +1249,7 @@ async def async_remove_config_entry_device(
     allowed through so Home Assistant can purge the registry entry.
     """
     entry_id = config_entry.entry_id
-    subentry_ids = device_entry.config_entries_subentries.get(entry_id, set())
+    subentry_ids = _device_subentry_ids(device_entry, entry_id)
     live_subentry_ids = [
         subentry_id
         for subentry_id in subentry_ids
