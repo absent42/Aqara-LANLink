@@ -31,6 +31,7 @@ from __future__ import annotations
 import importlib
 import logging
 import pkgutil
+import threading
 from typing import TYPE_CHECKING, Any
 from collections.abc import Callable
 
@@ -46,6 +47,10 @@ _LOGGER = logging.getLogger(__name__)
 # the same class for devices with model variants.
 _BY_MODEL: dict[str, type[Device]] = {}
 _discovered: bool = False
+# Serialises writers: discovery (executor job, config flow, user override
+# pass can all race to it) and the user override layer's index rebinds.
+# Re-entrant so a writer that already holds it can trigger discovery.
+_LOCK = threading.RLock()
 
 # Per-model indices populated during discovery. catalog.py reads these.
 # Maps (model, trait_id) -> TraitSpec.
@@ -109,17 +114,46 @@ def _put_trait(model: str, trait_id: str, spec: "TraitSpec") -> None:
     _TRAITS_BY_MODEL.setdefault(model, {})[trait_id] = spec
 
 
-def _set_model_traits(model: str, traits: dict[str, "TraitSpec"]) -> None:
-    """Replace every trait of `model` in both indices with `traits`.
+def _apply_user_package(
+    models: tuple[str, ...],
+    traits: dict[str, "TraitSpec"],
+    settings: dict[str, "SettingSpec"],
+    capabilities: dict,
+    paths: frozenset[str],
+) -> None:
+    """Replace one package's per-model data for the user override layer.
 
-    Used by the user override layer, which can drop traits as well as
-    replace them, so the old per-model entries are removed first.
+    Copy-on-write: builds new dicts for _TRAIT_INDEX, _TRAITS_BY_MODEL,
+    _SETTINGS_INDEX, _CAPABILITIES_INDEX and _USER_OVERRIDE_PATHS with
+    `models` updated (old (model, trait_id) keys of those models dropped, so
+    a removed trait disappears) and rebinds the module globals. A reader
+    iterating the previous dicts is never affected; readers go through the
+    module attribute and see the new dicts on their next lookup.
     """
-    for trait_id in _TRAITS_BY_MODEL.get(model, {}):
-        _TRAIT_INDEX.pop((model, trait_id), None)
-    _TRAITS_BY_MODEL[model] = {}
-    for trait_id, spec in traits.items():
-        _put_trait(model, trait_id, spec)
+    global _TRAIT_INDEX, _TRAITS_BY_MODEL, _SETTINGS_INDEX
+    global _CAPABILITIES_INDEX, _USER_OVERRIDE_PATHS
+    model_set = set(models)
+    with _LOCK:
+        trait_index = {
+            key: spec for key, spec in _TRAIT_INDEX.items()
+            if key[0] not in model_set
+        }
+        traits_by_model = dict(_TRAITS_BY_MODEL)
+        settings_index = dict(_SETTINGS_INDEX)
+        capabilities_index = dict(_CAPABILITIES_INDEX)
+        override_paths = dict(_USER_OVERRIDE_PATHS)
+        for model in models:
+            for trait_id, spec in traits.items():
+                trait_index[(model, trait_id)] = spec
+            traits_by_model[model] = dict(traits)
+            settings_index[model] = dict(settings)
+            capabilities_index[model] = dict(capabilities)
+            override_paths[model] = frozenset(paths)
+        _TRAIT_INDEX = trait_index
+        _TRAITS_BY_MODEL = traits_by_model
+        _SETTINGS_INDEX = settings_index
+        _CAPABILITIES_INDEX = capabilities_index
+        _USER_OVERRIDE_PATHS = override_paths
 
 
 def register_device(*models: str) -> Callable[[type[Device]], type[Device]]:
@@ -242,6 +276,14 @@ def _ensure_discovered() -> None:
     Generic import failures for individual modules are caught, logged, and
     skipped so a single broken module does not abort the rest.
     """
+    if _discovered:
+        return
+    with _LOCK:
+        _discover_locked()
+
+
+def _discover_locked() -> None:
+    """Body of _ensure_discovered; caller holds _LOCK."""
     global _discovered
     if _discovered:
         return

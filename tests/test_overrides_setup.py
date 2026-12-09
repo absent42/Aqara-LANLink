@@ -58,3 +58,18 @@ async def test_modified_raises_shipped_issue_then_clears(hass: HomeAssistant):
     with patch(_TARGET, return_value=UserOverridesReport()):
         await async_setup_user_overrides(hass)
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_SHIPPED_MODIFIED) is None
+
+
+async def test_rescue_failure_listed_in_shipped_issue(hass: HomeAssistant):
+    report = UserOverridesReport(
+        modified=["plug_aeu002", "camera_agl010"],
+        rescued=["plug_aeu002"],
+        rescue_failed=["camera_agl010"],
+    )
+    with patch(_TARGET, return_value=report):
+        await async_setup_user_overrides(hass)
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_SHIPPED_MODIFIED)
+    assert issue is not None
+    details = issue.translation_placeholders["details"]
+    assert "- `plug_aeu002`: copied to `plug_aeu002.py`" in details
+    assert "- `camera_agl010`: could not be copied, see the log" in details

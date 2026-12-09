@@ -79,6 +79,8 @@ def _sync_shipped_modified_issue(
     for pkg in report.modified:
         if pkg in report.rescued:
             note = f"copied to `{pkg}.py`"
+        elif pkg in report.rescue_failed:
+            note = "could not be copied, see the log"
         else:
             note = f"not copied, `{pkg}.py` already exists in the folder"
         lines.append(f"- `{pkg}`: {note}")

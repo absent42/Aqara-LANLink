@@ -60,9 +60,7 @@ class UserOverridesReport:
     modified: list[str] = field(default_factory=list)
     rescued: list[str] = field(default_factory=list)
     rescue_skipped: list[str] = field(default_factory=list)
-
-
-_LOCK = threading.Lock()
+    rescue_failed: list[str] = field(default_factory=list)
 
 
 _LOCK = threading.Lock()
@@ -170,8 +168,15 @@ def _validated_capabilities(raw: Any) -> dict[str, frozenset[str]]:
 def apply_user_overrides(user_dir: Path) -> UserOverridesReport:
     """Apply every <pkg>.py in `user_dir` over the shipped registry indices.
 
-    Recomputes from the shipped package data each time, so calling it twice
-    gives the same result. Files starting with "_" are ignored (helpers).
+    Each present file is recomputed from the shipped package data (TRAITS,
+    SETTINGS, CAPABILITIES after the shipped overrides.py), so applying the
+    same files twice gives the same result. A package whose file has been
+    removed is not reset here: removing a file needs a Home Assistant
+    restart. Files starting with "_" are ignored (helpers).
+
+    Any exception from a user file, including SystemExit, skips that file
+    only and is recorded in the report; KeyboardInterrupt and GeneratorExit
+    propagate.
     """
     registry._ensure_discovered()
     report = UserOverridesReport()
@@ -201,7 +206,9 @@ def apply_user_overrides(user_dir: Path) -> UserOverridesReport:
                 base_traits=base_traits,
                 base_settings=base_settings,
             )
-        except Exception as exc:  # noqa: BLE001 - user-authored code
+        except (KeyboardInterrupt, GeneratorExit):
+            raise
+        except BaseException as exc:  # noqa: BLE001 - user-authored code
             _LOGGER.warning("user overrides: skipped %s: %s", path, exc)
             report.errors[path.name] = f"{type(exc).__name__}: {exc}"
             continue
@@ -211,11 +218,9 @@ def apply_user_overrides(user_dir: Path) -> UserOverridesReport:
             **dict(getattr(mod, "CAPABILITIES", None) or {}),
             **ov.capabilities,
         }
-        for model in models:
-            registry._set_model_traits(model, traits)
-            registry._SETTINGS_INDEX[model] = dict(settings)
-            registry._CAPABILITIES_INDEX[model] = dict(capabilities)
-            registry._USER_OVERRIDE_PATHS[model] = frozenset(ov.traits)
+        registry._apply_user_package(
+            models, traits, settings, capabilities, frozenset(ov.traits),
+        )
         _LOGGER.info("user overrides: applied %s to %s", path, ", ".join(models))
         report.applied.append(path.name)
     return report
@@ -236,23 +241,37 @@ def ensure_user_overrides(
             return cached
         registry._ensure_discovered()
         user_dir = user_overrides_dir(config_dir)
-        modified = overrides_guard.find_modified(integration_dir) or []
+        try:
+            modified = overrides_guard.find_modified(integration_dir) or []
+        except (OSError, ValueError) as exc:
+            _LOGGER.warning(
+                "user overrides: cannot check shipped overrides.py files "
+                "for local edits: %s", exc,
+            )
+            modified = []
         try:
             rescue = overrides_guard.rescue_modified(
                 integration_dir, modified, user_dir,
             )
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             _LOGGER.warning("user overrides: rescue copy failed: %s", exc)
-            rescue = overrides_guard.RescueResult()
+            rescue = overrides_guard.RescueResult(failed=list(modified))
         if rescue.copied:
             _LOGGER.warning(
                 "user overrides: %d edited shipped overrides.py file(s) copied "
                 "to %s so updates do not lose them: %s",
                 len(rescue.copied), user_dir, ", ".join(rescue.copied),
             )
+        if rescue.failed:
+            _LOGGER.warning(
+                "user overrides: could not copy edited shipped overrides.py "
+                "file(s) to %s: %s",
+                user_dir, ", ".join(rescue.failed),
+            )
         report = apply_user_overrides(user_dir)
         report.modified = modified
         report.rescued = rescue.copied
         report.rescue_skipped = rescue.already_present
+        report.rescue_failed = rescue.failed
         registry._USER_OVERRIDES_REPORT = report
         return report

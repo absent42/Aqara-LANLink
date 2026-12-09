@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -31,10 +33,11 @@ RESCUE_HEADER = (
 
 @dataclass
 class RescueResult:
-    """Outcome of rescue_modified: packages copied vs already present."""
+    """Outcome of rescue_modified: packages copied, already present, failed."""
 
     copied: list[str] = field(default_factory=list)
     already_present: list[str] = field(default_factory=list)
+    failed: list[str] = field(default_factory=list)
 
 
 def models_dir(integration_dir: Path) -> Path:
@@ -59,6 +62,7 @@ def write_manifest(integration_dir: Path) -> Path:
     path.write_text(
         json.dumps(compute_manifest(integration_dir), indent=2, sort_keys=True)
         + "\n",
+        encoding="utf-8",
     )
     return path
 
@@ -71,7 +75,7 @@ def find_modified(integration_dir: Path) -> list[str] | None:
     """
     path = integration_dir / MANIFEST_NAME
     try:
-        shipped = json.loads(path.read_text())
+        shipped = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     if not isinstance(shipped, dict):
@@ -86,10 +90,12 @@ def find_modified(integration_dir: Path) -> list[str] | None:
 def rescue_text(text: str) -> str:
     """Rewrite a shipped overrides.py for the user folder.
 
-    The documented idiom `Path(__file__).parent / "data.json"` would point at
-    the user folder after the copy; the user-layer loader injects DATA_DIR
-    (the shipped package directory) for exactly this. The header is comments
-    only so a `from __future__` import in the original stays legal.
+    Only the documented idiom `Path(__file__).parent` is rewritten (to
+    DATA_DIR, which the user-layer loader injects as the shipped package
+    directory); it would otherwise point at the user folder after the copy.
+    Any other way of locating files next to the module is copied unchanged.
+    The header is comments only so a `from __future__` import in the original
+    stays legal.
     """
     return RESCUE_HEADER + text.replace("Path(__file__).parent", "DATA_DIR")
 
@@ -99,19 +105,44 @@ def rescue_modified(
 ) -> RescueResult:
     """Copy each modified shipped overrides.py to <user_dir>/<pkg>.py.
 
-    Never overwrites an existing user file.
+    Never overwrites an existing user file. A package that cannot be read
+    or written (filesystem error, not UTF-8) is recorded in `failed` and the
+    rest are still copied. Each copy is written atomically, so a failure
+    never leaves a half-written user file behind.
     """
     result = RescueResult()
     for pkg in modified:
         target = user_dir / f"{pkg}.py"
-        if target.exists():
-            result.already_present.append(pkg)
+        try:
+            if target.exists():
+                result.already_present.append(pkg)
+                continue
+            source = models_dir(integration_dir) / pkg / "overrides.py"
+            text = rescue_text(source.read_text(encoding="utf-8"))
+            user_dir.mkdir(parents=True, exist_ok=True)
+            _write_atomic(target, text)
+        except (OSError, ValueError):
+            result.failed.append(pkg)
             continue
-        source = models_dir(integration_dir) / pkg / "overrides.py"
-        user_dir.mkdir(parents=True, exist_ok=True)
-        target.write_text(rescue_text(source.read_text()))
         result.copied.append(pkg)
     return result
+
+
+def _write_atomic(target: Path, text: str) -> None:
+    """Write `text` to `target` via a temp file in the same dir + os.replace."""
+    fd, tmp = tempfile.mkstemp(
+        dir=target.parent, prefix=f".{target.stem}.", suffix=".tmp",
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.replace(tmp, target)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def main(argv: list[str]) -> int:

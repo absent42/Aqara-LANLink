@@ -1,13 +1,20 @@
 """Tests for the local user override layer (/config/aqara_lanlink/overrides)."""
 from __future__ import annotations
 
+import json
 import sys
 import textwrap
+import threading
+import time
 import types
+from pathlib import Path
 
 import pytest
 
-from custom_components.aqara_lanlink.device import registry
+from custom_components.aqara_lanlink import overrides_guard
+from custom_components.aqara_lanlink.device import catalog, registry
+from custom_components.aqara_lanlink.device import user_overrides as uo
+from custom_components.aqara_lanlink.device.settings import SettingSpec
 from custom_components.aqara_lanlink.device.traits import TraitSpec
 
 _SYNTH_PREFIX = "custom_components.aqara_lanlink.device.models.synth_"
@@ -66,16 +73,59 @@ def test_registry_tracks_packages(monkeypatch, tmp_path):
     assert mod.DISPLAY_NAME == "Synth Plug"
 
 
-def test_set_model_traits_replaces_both_indices(monkeypatch, tmp_path):
+_OTHER_SRC = """
+    from custom_components.aqara_lanlink.device.traits import TraitSpec
+    MODELS = ("lumi.test.o1",)
+    TRAITS = {
+        "2.2.2": TraitSpec(id="2.2.2", name="Other", wire_path="2.2.2", data_type="bool"),
+    }
+    SETTINGS = {}
+    CAPABILITIES = {"ptz": ["zoom"]}
+"""
+
+
+def test_apply_user_package_rebinds_indices(monkeypatch, tmp_path):
     _synth_package(monkeypatch, tmp_path, "synth_plug", _PLUG_SRC)
+    _synth_package(monkeypatch, tmp_path, "synth_other", _OTHER_SRC)
     registry.get_device_class("anything")
+    old_trait_index = registry._TRAIT_INDEX
+    old_by_model = registry._TRAITS_BY_MODEL
+    old_snapshot = dict(old_trait_index)
     new = TraitSpec(id="1.1.1", name="Relay", wire_path="1.1.1", data_type="bool")
-    registry._set_model_traits("lumi.test.p1", {"1.1.1": new})
-    assert registry._TRAITS_BY_MODEL["lumi.test.p1"] == {"1.1.1": new}
-    assert registry._TRAIT_INDEX[("lumi.test.p1", "1.1.1")] is new
-    assert ("lumi.test.p1", "1.1.2") not in registry._TRAIT_INDEX
-    # The sibling model is untouched.
-    assert ("lumi.test.p2", "1.1.2") in registry._TRAIT_INDEX
+    models = ("lumi.test.p1", "lumi.test.p2")
+    registry._apply_user_package(
+        models, {"1.1.1": new}, {}, {"ptz": frozenset({"zoom"})},
+        frozenset({"1.1.1", "1.1.2"}),
+    )
+    for model in models:
+        assert registry._TRAITS_BY_MODEL[model] == {"1.1.1": new}
+        assert registry._TRAIT_INDEX[(model, "1.1.1")] is new
+        # Stale (model, trait_id) keys are gone.
+        assert (model, "1.1.2") not in registry._TRAIT_INDEX
+        assert registry._SETTINGS_INDEX[model] == {}
+        assert registry._CAPABILITIES_INDEX[model] == {"ptz": frozenset({"zoom"})}
+        assert registry._USER_OVERRIDE_PATHS[model] == frozenset({"1.1.1", "1.1.2"})
+    # Both trait indices agree.
+    assert set(registry._TRAIT_INDEX) == {
+        (m, tid) for m, by_id in registry._TRAITS_BY_MODEL.items() for tid in by_id
+    }
+    # The sibling package is untouched.
+    assert ("lumi.test.o1", "2.2.2") in registry._TRAIT_INDEX
+    assert registry._CAPABILITIES_INDEX["lumi.test.o1"] == {"ptz": ["zoom"]}
+    assert "lumi.test.o1" not in registry._USER_OVERRIDE_PATHS
+    # Copy-on-write: the previous dicts are new objects, left unchanged.
+    assert registry._TRAIT_INDEX is not old_trait_index
+    assert registry._TRAITS_BY_MODEL is not old_by_model
+    assert old_trait_index == old_snapshot
+    assert ("lumi.test.p1", "1.1.2") in old_trait_index
+    # _put_trait writes to the current globals after a rebind.
+    registry._put_trait("lumi.test.p1", "3.3.3", new)
+    assert registry._TRAIT_INDEX[("lumi.test.p1", "3.3.3")] is new
+    assert registry._TRAITS_BY_MODEL["lumi.test.p1"]["3.3.3"] is new
+    # reset_for_tests still clears the rebound dicts.
+    registry.reset_for_tests()
+    assert registry._TRAIT_INDEX == {}
+    assert registry._USER_OVERRIDE_PATHS == {}
 
 
 def test_reset_clears_packages_and_report(monkeypatch, tmp_path):
@@ -86,12 +136,6 @@ def test_reset_clears_packages_and_report(monkeypatch, tmp_path):
     assert registry._PACKAGES == {}
     assert registry._USER_OVERRIDES_REPORT is None
 
-
-import json
-from pathlib import Path
-
-from custom_components.aqara_lanlink.device import user_overrides as uo
-from custom_components.aqara_lanlink.device.settings import SettingSpec
 
 _BASE = {"1.1.1": TraitSpec(id="1.1.1", name="Power", wire_path="1.1.1", data_type="bool")}
 _BASE_SETTINGS = {"4.4.85": SettingSpec(rid="4.4.85", name="Lock", platform="switch")}
@@ -148,9 +192,6 @@ def test_invalid_files_raise(tmp_path, src, message):
         _load(tmp_path, src)
 
 
-from custom_components.aqara_lanlink import overrides_guard
-from custom_components.aqara_lanlink.device import catalog
-
 
 def _user_file(tmp_path: Path, name: str, src: str) -> Path:
     d = tmp_path / "config" / "aqara_lanlink" / "overrides"
@@ -199,6 +240,17 @@ def test_apply_reports_broken_and_unknown_files(monkeypatch, tmp_path):
     assert set(catalog.all_traits_for_model("lumi.test.p1")) == {"1.1.1", "1.1.2"}
 
 
+def test_apply_survives_system_exit_in_user_file(monkeypatch, tmp_path):
+    _synth_package(monkeypatch, tmp_path, "synth_plug", _PLUG_SRC)
+    _synth_package(monkeypatch, tmp_path, "synth_other", _OTHER_SRC)
+    user_dir = _user_file(tmp_path, "synth_other.py", "raise SystemExit(3)\n")
+    _user_file(tmp_path, "synth_plug.py", 'OVERRIDES = {"1.1.2": None}\n')
+    report = uo.apply_user_overrides(user_dir)
+    assert report.errors == {"synth_other.py": "SystemExit: 3"}
+    assert report.applied == ["synth_plug.py"]
+    assert set(catalog.all_traits_for_model("lumi.test.p1")) == {"1.1.1"}
+
+
 def test_apply_without_folder_is_a_no_op(monkeypatch, tmp_path):
     _synth_package(monkeypatch, tmp_path, "synth_plug", _PLUG_SRC)
     report = uo.apply_user_overrides(tmp_path / "missing")
@@ -223,6 +275,86 @@ def test_ensure_runs_once_and_rescues(monkeypatch, tmp_path):
     assert "1.1.2" not in catalog.all_traits_for_model("lumi.test.p1")
     # Second call returns the cached report without re-running.
     assert uo.ensure_user_overrides(config, integration) is report
+
+
+def _integration_with_manifest(tmp_path: Path) -> Path:
+    integration = tmp_path / "integration"
+    shipped = integration / "device" / "models" / "synth_plug"
+    shipped.mkdir(parents=True)
+    (shipped / "overrides.py").write_text("OVERRIDES = {}\n")
+    overrides_guard.write_manifest(integration)
+    (shipped / "overrides.py").write_text('OVERRIDES = {"1.1.2": None}\n')
+    return integration
+
+
+@pytest.mark.parametrize("broken", ["corrupt", "unreadable"])
+def test_ensure_with_bad_manifest_still_applies_user_files(
+    monkeypatch, tmp_path, broken,
+):
+    _synth_package(monkeypatch, tmp_path, "synth_plug", _PLUG_SRC)
+    integration = _integration_with_manifest(tmp_path)
+    if broken == "corrupt":
+        (integration / overrides_guard.MANIFEST_NAME).write_text("{not json")
+    else:
+        def _unreadable(_path):
+            raise PermissionError("denied")
+
+        monkeypatch.setattr(overrides_guard, "compute_manifest", _unreadable)
+    config = tmp_path / "config"
+    user_dir = uo.user_overrides_dir(config)
+    _user_file(tmp_path, "synth_plug.py", 'OVERRIDES = {"1.1.1": None}\n')
+    assert user_dir == tmp_path / "config" / "aqara_lanlink" / "overrides"
+    report = uo.ensure_user_overrides(config, integration)
+    assert report.modified == []
+    assert report.rescued == []
+    assert report.applied == ["synth_plug.py"]
+    assert set(catalog.all_traits_for_model("lumi.test.p1")) == {"1.1.2"}
+
+
+def test_ensure_reports_rescue_failures(monkeypatch, tmp_path):
+    _synth_package(monkeypatch, tmp_path, "synth_plug", _PLUG_SRC)
+    integration = _integration_with_manifest(tmp_path)
+    config = tmp_path / "config"
+    user_dir = uo.user_overrides_dir(config)
+    user_dir.parent.mkdir(parents=True)
+    user_dir.write_text("not a folder\n")
+    report = uo.ensure_user_overrides(config, integration)
+    assert report.modified == ["synth_plug"]
+    assert report.rescued == []
+    assert report.rescue_failed == ["synth_plug"]
+
+
+def test_ensure_concurrent_calls_apply_once(monkeypatch, tmp_path):
+    _synth_package(monkeypatch, tmp_path, "synth_plug", _PLUG_SRC)
+    integration = _integration_with_manifest(tmp_path)
+    config = tmp_path / "config"
+    calls = []
+    real_rescue = overrides_guard.rescue_modified
+
+    def _slow_rescue(*args):
+        calls.append(args)
+        time.sleep(0.05)
+        return real_rescue(*args)
+
+    monkeypatch.setattr(overrides_guard, "rescue_modified", _slow_rescue)
+    barrier = threading.Barrier(2)
+    results = []
+
+    def _run():
+        barrier.wait()
+        results.append(uo.ensure_user_overrides(config, integration))
+
+    threads = [threading.Thread(target=_run) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=10)
+    assert len(results) == 2
+    assert results[0] is results[1]
+    assert len(calls) == 1
+    assert results[0].rescued == ["synth_plug"]
+    assert results[0].applied == ["synth_plug.py"]
+    assert [p.name for p in uo.user_overrides_dir(config).glob("*.py")] == ["synth_plug.py"]
 
 
 def test_real_package_override(tmp_path):

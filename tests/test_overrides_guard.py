@@ -83,3 +83,36 @@ def test_script_writes_manifest_next_to_itself(tmp_path):
     assert proc.returncode == 0, proc.stderr
     manifest = json.loads((root / guard.MANIFEST_NAME).read_text())
     assert list(manifest) == ["a_pkg"]
+
+
+def test_rescue_reports_non_utf8_file_and_copies_the_rest(tmp_path):
+    root = _integration(tmp_path, {"a_pkg": "A = 1\n", "b_pkg": "B = 2\n"})
+    (root / "device/models/a_pkg/overrides.py").write_bytes(b"X = '\xff\xfe'\n")
+    user_dir = tmp_path / "overrides"
+    result = guard.rescue_modified(root, ["a_pkg", "b_pkg"], user_dir)
+    assert result.failed == ["a_pkg"]
+    assert result.copied == ["b_pkg"]
+    assert not (user_dir / "a_pkg.py").exists()
+    assert "B = 2" in (user_dir / "b_pkg.py").read_text(encoding="utf-8")
+
+
+def test_rescue_reports_write_failure(tmp_path):
+    root = _integration(tmp_path, {"a_pkg": "A = 1\n"})
+    user_dir = tmp_path / "overrides"
+    user_dir.write_text("not a folder\n")
+    result = guard.rescue_modified(root, ["a_pkg"], user_dir)
+    assert result.failed == ["a_pkg"]
+    assert result.copied == []
+
+
+def test_rescue_leaves_no_partial_file_on_write_error(tmp_path, monkeypatch):
+    root = _integration(tmp_path, {"a_pkg": "A = 1\n"})
+    user_dir = tmp_path / "overrides"
+
+    def boom(src, dst):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(guard.os, "replace", boom)
+    result = guard.rescue_modified(root, ["a_pkg"], user_dir)
+    assert result.failed == ["a_pkg"]
+    assert list(user_dir.iterdir()) == []
