@@ -56,6 +56,24 @@ A press type with no standard equivalent keeps its Aqara name. A button
 whose press types are not declared in the catalogue fires a generic `press`.
 Doorbell buttons fire `ring`.
 
+### Camera sleep schedule switch can leave the camera asleep
+
+The "Scheduled sleep switch" on Aqara cameras turns the camera's sleep
+schedule on or off. It does not wake the camera directly. On the Camera Hub
+G350:
+
+- The default sleep period covers the whole day (00:00 to 23:59), so
+  turning the switch on puts the camera to sleep straight away.
+- Turning the switch off again does not wake the camera, which can stay
+  asleep with its streams unavailable.
+- With a shorter period, turning the switch on only takes effect during that
+  period.
+
+To wake the camera, turn privacy mode off in the Aqara app. Other cameras
+probably behave the same way, but this has only been confirmed on the G350.
+Before 0.5.4 this switch was called "Timed sleep switch" on the G350 and
+"Privacy mode" on the G100 and G400.
+
 ---
 
 ## "Cannot connect" error at setup or re-authentication

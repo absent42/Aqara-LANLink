@@ -14,6 +14,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Cameras: the sleep schedule setting (rid `14.125.85`) is named "Scheduled sleep switch" on every camera. It was "Privacy mode" on the G100 and G400 and "Timed sleep switch" on the G350. It turns the camera's sleep schedule on or off: with the default all-day schedule, turning it on puts the camera to sleep, and turning it off does not wake it. Entity ids are unchanged; see the troubleshooting guide
 - Docs: stop advising edits to a model's `overrides.py` on a live install. Integration updates replace the whole `custom_components/aqara_lanlink/` folder, so such edits are lost. If you edited any `device/models/*/overrides.py` file, copy it somewhere outside that folder before updating
 - Services: `scan_device` and `export_overlay` output is described as a draft that needs completing and hardware testing, not a ready pull request; the `export_overlay` action is shown as "Export overlay as draft overrides" and its snippet header says so
 - Events: Button.ButtonEvent and Doorbell.ButtonEvent are exposed as event entities on any endpoint type, including Switch and Camera endpoints (e.g. G4 doorbells); the former button-event sensor moves from the `sensor` to the `event` domain, so automations using it must be updated (#8, thanks @copystring)

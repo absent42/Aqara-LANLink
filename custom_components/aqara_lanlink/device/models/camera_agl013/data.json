@@ -362,9 +362,9 @@
       }
     },
     "14.125.85": {
-      "name": "Privacy mode",
+      "name": "Scheduled sleep switch",
       "entity_category": "config",
-      "resource_code": "Privacy mode",
+      "resource_code": "time_sleep_enable",
       "platform": "switch",
       "on_value": "1",
       "off_value": "0"
