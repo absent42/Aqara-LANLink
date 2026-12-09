@@ -10,6 +10,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+import pytest
+
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -78,6 +80,7 @@ def _make_device_list_stub(device_list):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.usefixtures("no_lan_discovery")
 class TestPickDeviceClusterMemberHub:
     """Cluster-member hubs must appear in the device picker."""
 
@@ -525,6 +528,7 @@ class TestStandaloneActivationCandidates:
         assert data[CONF_ACTIVATION_PORT] == 443
 
 
+@pytest.mark.usefixtures("no_lan_discovery")
 class TestPickDeviceTopologyPushCameras:
     """Cameras (devicetype==8, parentDeviceId=="") must be offered when their
     DID appears in the connected hub's LANLink topology push.

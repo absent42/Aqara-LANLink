@@ -12,6 +12,8 @@ Oracles reused from the framing tests / handshake notes:
   - LEFT_WIRE etc.: the real outbound PTZ "left" DRW packet.
 """
 import asyncio
+import socket
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -449,12 +451,18 @@ async def test_connect_unresolvable_host_raises_actionable_error():
         holder["t"] = t
         return t
 
-    # The .invalid TLD (RFC 6761) is guaranteed never to resolve.
+    # The .invalid TLD (RFC 6761) never resolves. The test harness blocks DNS
+    # outright on newer Home Assistant, so fail the lookup the way a real
+    # resolver does instead of performing one.
     sess = PtzSession(
         KEY, HANDSHAKE_DID, "aqara-camera.invalid",
         transport_factory=factory, keepalive_interval=0, port_range=PORT_RANGE,
     )
-    with pytest.raises(PptzTimeout, match="set the camera's LAN IP"):
+    unresolvable = AsyncMock(
+        side_effect=socket.gaierror(socket.EAI_NONAME, "Name or service not known"),
+    )
+    with patch.object(asyncio.get_running_loop(), "getaddrinfo", unresolvable), \
+            pytest.raises(PptzTimeout, match="set the camera's LAN IP"):
         await sess.connect(timeout=0.5)
     assert holder["t"].closed is True
     assert sess._transport is None

@@ -15,8 +15,13 @@ from custom_components.aqara_lanlink.device.camera.talk import AqaraLanTalkClien
 
 
 @pytest.fixture
-def mock_tcp_connection():
-    """Mock asyncio.open_connection and loop.create_datagram_endpoint."""
+async def mock_tcp_connection():
+    """Mock asyncio.open_connection and the running loop's UDP endpoint.
+
+    Only create_datagram_endpoint is replaced on the real loop: swapping out
+    asyncio.get_running_loop itself also hands the client a mock clock, and
+    the event-loop machinery of newer pytest-asyncio releases breaks.
+    """
     reader = AsyncMock()
     writer = MagicMock()
     writer.close = MagicMock()
@@ -30,30 +35,15 @@ def mock_tcp_connection():
     mock_udp_transport = MagicMock()
     mock_udp_protocol = MagicMock()
 
-    async def fake_create_datagram_endpoint(protocol_factory, **kwargs):
-        return mock_udp_transport, mock_udp_protocol
-
     with patch(
         "custom_components.aqara_lanlink.device.camera.talk.asyncio.open_connection",
         return_value=(reader, writer),
+    ), patch.object(
+        asyncio.get_running_loop(),
+        "create_datagram_endpoint",
+        AsyncMock(return_value=(mock_udp_transport, mock_udp_protocol)),
     ):
-        with patch(
-            "asyncio.get_event_loop",
-            return_value=MagicMock(
-                create_datagram_endpoint=AsyncMock(
-                    return_value=(mock_udp_transport, mock_udp_protocol)
-                )
-            ),
-        ):
-            with patch(
-                "asyncio.get_running_loop",
-                return_value=MagicMock(
-                    create_datagram_endpoint=AsyncMock(
-                        return_value=(mock_udp_transport, mock_udp_protocol)
-                    )
-                ),
-            ):
-                yield reader, writer
+        yield reader, writer
 
 
 class TestAqaraLanTalkClient:

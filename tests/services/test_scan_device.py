@@ -269,3 +269,17 @@ async def test_scan_device_handles_cloud_failure_with_repair_issue(hass):
     assert any(
         i.issue_id.startswith("scan_failure_") for i in issues.values()
     )
+
+
+def test_device_entry_ids_reads_single_owner_or_legacy_set():
+    """Recent cores expose config_entry_id (config_entries is deprecated);
+    older cores only have the config_entries set."""
+    from types import SimpleNamespace
+
+    from custom_components.aqara_lanlink.services.scan_device import (
+        _device_entry_ids,
+    )
+
+    assert _device_entry_ids(SimpleNamespace(config_entry_id="e1")) == ["e1"]
+    assert _device_entry_ids(SimpleNamespace(config_entry_id=None)) == []
+    assert _device_entry_ids(SimpleNamespace(config_entries={"e2"})) == ["e2"]

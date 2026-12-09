@@ -19,10 +19,11 @@ Unique-id stability contract:
 from __future__ import annotations
 
 import asyncio
-from types import SimpleNamespace
+from types import MappingProxyType, SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.config_entries import ConfigSubentry
 
 from custom_components.aqara_lanlink.device.attrs import AttrSpec
 from custom_components.aqara_lanlink.device.base import (
@@ -398,10 +399,15 @@ async def test_async_setup_entry_self_device_graceful_on_empty_traits(
     entry = _make_hub_entry(hass, hub_did=hub_did)
 
     # One ordinary subentry to verify it is NOT disturbed by the self-device path.
-    from types import SimpleNamespace
-    sub = SimpleNamespace(
+    # A real subentry: newer cores serialise every subentry of a stored entry.
+    sub = ConfigSubentry(
+        data=MappingProxyType(
+            {"did": "lumi1.SUB", "model": "lumi.test.sub", "_cloud_metadata": {}},
+        ),
         subentry_id="sub-ok",
-        data={"did": "lumi1.SUB", "model": "lumi.test.sub", "_cloud_metadata": {}},
+        subentry_type="device",
+        title="lumi.test.sub",
+        unique_id="lumi1.SUB",
     )
     object.__setattr__(entry, "subentries", {sub.subentry_id: sub})
 
@@ -450,10 +456,15 @@ async def test_async_setup_entry_self_device_graceful_on_exception(
     hub_did = "lumi1.HUB_SELF"
     entry = _make_hub_entry(hass, hub_did=hub_did)
 
-    from types import SimpleNamespace
-    sub = SimpleNamespace(
+    # A real subentry: newer cores serialise every subentry of a stored entry.
+    sub = ConfigSubentry(
+        data=MappingProxyType(
+            {"did": "lumi1.SUB2", "model": "lumi.test.sub2", "_cloud_metadata": {}},
+        ),
         subentry_id="sub-ok2",
-        data={"did": "lumi1.SUB2", "model": "lumi.test.sub2", "_cloud_metadata": {}},
+        subentry_type="device",
+        title="lumi.test.sub2",
+        unique_id="lumi1.SUB2",
     )
     object.__setattr__(entry, "subentries", {sub.subentry_id: sub})
 

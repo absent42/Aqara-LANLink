@@ -21,3 +21,4 @@ __pycache__/
 .coverage
 # Local test virtualenv
 .venv/
+.venv-latest/

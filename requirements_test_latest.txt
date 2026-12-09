@@ -1,0 +1,6 @@
+# Test dependencies for the latest stable Home Assistant.
+# requirements_test.txt pins the minimum supported Home Assistant; run the
+# suite against both. Needs Python 3.14.
+pytest-homeassistant-custom-component==0.13.375
+ha-ffmpeg==3.2.2
+PyTurboJPEG==1.8.3

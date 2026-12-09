@@ -211,6 +211,7 @@ def _picker_options(result):
     return [opt["value"] for opt in schema[key].config["options"]]
 
 
+@pytest.mark.usefixtures("no_lan_discovery")
 class TestPickerManualSentinel:
     """The picker always offers a manual-activate sentinel option."""
 

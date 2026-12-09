@@ -1,7 +1,10 @@
 """Tests for Aqara -> Home Assistant unit-string normalization."""
 from __future__ import annotations
 
-from custom_components.aqara_lanlink.device.units import normalize_unit
+from custom_components.aqara_lanlink.device.units import (
+    _MICROGRAMS_PER_CUBIC_METER,
+    normalize_unit,
+)
 
 
 def test_normalizes_composed_degree_celsius():
@@ -21,8 +24,10 @@ def test_normalizes_lux_to_lx():
 
 
 def test_normalizes_ascii_micrograms_per_cubic_metre():
-    # Aqara writes 'ug/m³' with ASCII 'u'; HA expects the micro sign µ.
-    assert normalize_unit("ug/m³") == "µg/m³"
+    # Aqara writes 'ug/m³' with ASCII 'u'. HA's own constant is the target:
+    # its micro character changed from U+00B5 to U+03BC in later releases.
+    assert normalize_unit("ug/m³") == _MICROGRAMS_PER_CUBIC_METER
+    assert normalize_unit("ug/m³")[0] in ("\u00b5", "\u03bc")
 
 
 def test_normalizes_watt_hour():

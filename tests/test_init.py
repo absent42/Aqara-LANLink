@@ -1364,12 +1364,22 @@ async def test_setup_does_not_open_traits_storage_file(hass, monkeypatch):
 
     monkeypatch.setattr(ha_storage.Store, "__init__", _spy)
 
-    from tests.test_init import _hub_entry
-    entry = _hub_entry(hass, hub_did="hub_traits_test")
-    entry.add_to_hass(hass)
-    await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    entry = _hub_entry(hass, hub_did="hub_traits_test")  # already added
+    with patch(
+        "custom_components.aqara_lanlink.HubCoordinator",
+        return_value=_make_coordinator_mock(),
+    ), patch(
+        "custom_components.aqara_lanlink.AqaraCloudClient",
+        return_value=MagicMock(),
+    ), patch.object(
+        hass.config_entries, "async_forward_entry_setups",
+        new=AsyncMock(return_value=True),
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
 
+    from homeassistant.config_entries import ConfigEntryState
+    assert entry.state is ConfigEntryState.LOADED
     assert "aqara_lanlink_traits" not in opened_keys
 
 

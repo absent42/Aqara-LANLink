@@ -11,10 +11,11 @@ not only a per-subentry camera with a static IP.
 
 from __future__ import annotations
 
-from types import SimpleNamespace
+from types import MappingProxyType, SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.config_entries import ConfigSubentry
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.aqara_lanlink import (
@@ -64,10 +65,14 @@ def _hub_entry(hass, *, hub_did="lumi1.HUB", hub_model=G350_MODEL) -> MockConfig
     return entry
 
 
-def _make_subentry(*, subentry_id, did, model) -> SimpleNamespace:
-    return SimpleNamespace(
+def _make_subentry(*, subentry_id, did, model) -> ConfigSubentry:
+    # A real subentry: newer cores serialise every subentry of a stored entry.
+    return ConfigSubentry(
+        data=MappingProxyType({"did": did, "model": model, "_cloud_metadata": {}}),
         subentry_id=subentry_id,
-        data={"did": did, "model": model, "_cloud_metadata": {}},
+        subentry_type="device",
+        title=model,
+        unique_id=did,
     )
 
 
@@ -453,6 +458,11 @@ async def test_ptz_service_dispatches_to_controller(hass):
     platform = MockEntityPlatform(
         hass, domain="camera", platform_name="aqara_lanlink",
     )
+    # The entity carries device info; attaching a device needs a config entry
+    # (required from Home Assistant 2027.8).
+    entry = MockConfigEntry(domain="aqara_lanlink")
+    entry.add_to_hass(hass)
+    platform.config_entry = entry
     await platform.async_add_entities([cam])
     _register_ptz_services(hass, platform)
 

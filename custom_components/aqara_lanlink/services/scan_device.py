@@ -209,6 +209,18 @@ async def _rid_discovery(
         )
 
 
+def _device_entry_ids(device) -> list[str]:
+    """Config entry ids that own ``device``.
+
+    Recent cores give each device one owning entry (``config_entry_id``) and
+    deprecate ``config_entries`` (removed in 2027.10). Older cores lack the
+    single-owner field and keep the set.
+    """
+    if hasattr(device, "config_entry_id"):
+        return [device.config_entry_id] if device.config_entry_id else []
+    return list(device.config_entries)
+
+
 def _resolve_device(hass, device_id: str):
     """Resolve HA device_id -> (entry, did, model). Returns None on miss."""
     dev_reg = dr.async_get(hass)
@@ -221,7 +233,7 @@ def _resolve_device(hass, device_id: str):
         did = ident
         # First-wins: in practice each device has a unique did so only one
         # entry will match; returning early here is intentional.
-        for entry_id in device.config_entries:
+        for entry_id in _device_entry_ids(device):
             entry = hass.config_entries.async_get_entry(entry_id)
             if entry is None or entry.domain != DOMAIN:
                 continue

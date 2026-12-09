@@ -695,6 +695,7 @@ async def _drive_to_confirm(
     return confirm_render
 
 
+@pytest.mark.usefixtures("mock_setup_entry")
 class TestConfirmStepCloudPreview:
     async def test_happy_path_shows_count_and_creates_entry(self, hass) -> None:
         """Cloud returns the hub + 5 sub-devices. The confirm form's
@@ -964,6 +965,7 @@ _TRAIT_BOOLEAN = [
 ]
 
 
+@pytest.mark.usefixtures("no_lan_discovery")
 class TestSubentryFlowPickDevice:
     async def test_five_devices_one_virtual_one_existing_renders_picker(
         self, hass,
@@ -1422,6 +1424,7 @@ async def _drive_picker_to_extras(
     return flow, result
 
 
+@pytest.mark.usefixtures("no_lan_discovery")
 class TestSubentryFlowDeviceExtras:
     async def test_no_override_class_skips_form_and_creates_subentry(
         self, hass,

@@ -125,6 +125,28 @@ python3 -m pytest tests/ -v
 
 The suite does not require a real hub or device.
 
+Run it against two Home Assistant versions:
+
+- `requirements_test.txt` pins the oldest supported Home Assistant (Python
+  3.13).
+- `requirements_test_latest.txt` pins the latest stable Home Assistant
+  (Python 3.14).
+
+Code that depends on newer core APIs is version-gated, so a change can pass on
+one and fail on the other. For example:
+
+```
+python3.13 -m venv .venv && .venv/bin/pip install -r requirements_test.txt
+python3.14 -m venv .venv-latest && .venv-latest/bin/pip install -r requirements_test_latest.txt
+.venv/bin/python -m pytest tests/
+.venv-latest/bin/python -m pytest tests/
+```
+
+Newer test harnesses fail any test that opens a network socket or resolves a
+hostname, and log a warning for each deprecated core API the integration uses.
+Mock the hub coordinator, discovery and DNS instead; the `mock_setup_entry`
+and `no_lan_discovery` fixtures in `tests/conftest.py` cover the common cases.
+
 ### Fixture pattern
 
 There are two layers of fixture isolation in the test suite:
