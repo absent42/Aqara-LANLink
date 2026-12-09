@@ -19,11 +19,15 @@ from __future__ import annotations
 import importlib.util
 import logging
 import sys
+import threading
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .. import overrides_guard
+from . import registry
+from .models._loader import _apply_overrides, _apply_setting_overrides
 from .settings import SettingSpec
 from .traits import TraitSpec
 
@@ -44,6 +48,24 @@ class UserOverrides:
     traits: dict[str, TraitSpec | None]
     settings: dict[str, SettingSpec | None]
     capabilities: dict[str, frozenset[str]]
+
+
+@dataclass
+class UserOverridesReport:
+    """What the once-per-process user override pass did. Drives Repairs."""
+
+    applied: list[str] = field(default_factory=list)
+    errors: dict[str, str] = field(default_factory=dict)
+    unknown: list[str] = field(default_factory=list)
+    modified: list[str] = field(default_factory=list)
+    rescued: list[str] = field(default_factory=list)
+    rescue_skipped: list[str] = field(default_factory=list)
+
+
+_LOCK = threading.Lock()
+
+
+_LOCK = threading.Lock()
 
 
 def user_overrides_dir(config_dir: Path) -> Path:
@@ -143,3 +165,94 @@ def _validated_capabilities(raw: Any) -> dict[str, frozenset[str]]:
             )
         out[key] = frozenset(value)
     return out
+
+
+def apply_user_overrides(user_dir: Path) -> UserOverridesReport:
+    """Apply every <pkg>.py in `user_dir` over the shipped registry indices.
+
+    Recomputes from the shipped package data each time, so calling it twice
+    gives the same result. Files starting with "_" are ignored (helpers).
+    """
+    registry._ensure_discovered()
+    report = UserOverridesReport()
+    if not user_dir.is_dir():
+        return report
+    for path in sorted(user_dir.glob("*.py")):
+        pkg = path.stem
+        if pkg.startswith("_"):
+            continue
+        entry = registry._PACKAGES.get(pkg)
+        if entry is None:
+            _LOGGER.warning(
+                "user overrides: %s does not match any model package; "
+                "the file name must be a package name from the catalogue index",
+                path,
+            )
+            report.unknown.append(path.name)
+            continue
+        mod, models = entry
+        base_traits = dict(getattr(mod, "TRAITS", None) or {})
+        base_settings = dict(getattr(mod, "SETTINGS", None) or {})
+        try:
+            ov = load_user_overrides_file(
+                path,
+                pkg=pkg,
+                data_dir=Path(mod.__file__).parent,  # type: ignore[attr-defined]
+                base_traits=base_traits,
+                base_settings=base_settings,
+            )
+        except Exception as exc:  # noqa: BLE001 - user-authored code
+            _LOGGER.warning("user overrides: skipped %s: %s", path, exc)
+            report.errors[path.name] = f"{type(exc).__name__}: {exc}"
+            continue
+        traits = _apply_overrides(base_traits, ov.traits)
+        settings = _apply_setting_overrides(base_settings, ov.settings)
+        capabilities = {
+            **dict(getattr(mod, "CAPABILITIES", None) or {}),
+            **ov.capabilities,
+        }
+        for model in models:
+            registry._set_model_traits(model, traits)
+            registry._SETTINGS_INDEX[model] = dict(settings)
+            registry._CAPABILITIES_INDEX[model] = dict(capabilities)
+            registry._USER_OVERRIDE_PATHS[model] = frozenset(ov.traits)
+        _LOGGER.info("user overrides: applied %s to %s", path, ", ".join(models))
+        report.applied.append(path.name)
+    return report
+
+
+def ensure_user_overrides(
+    config_dir: Path, integration_dir: Path,
+) -> UserOverridesReport:
+    """Rescue edited shipped files, then apply the user layer. Once per process.
+
+    Blocking (file IO + module execution): call from an executor. Later
+    calls return the cached report, so creating or editing a user file needs
+    a Home Assistant restart, not just an integration reload.
+    """
+    with _LOCK:
+        cached = registry._USER_OVERRIDES_REPORT
+        if isinstance(cached, UserOverridesReport):
+            return cached
+        registry._ensure_discovered()
+        user_dir = user_overrides_dir(config_dir)
+        modified = overrides_guard.find_modified(integration_dir) or []
+        try:
+            rescue = overrides_guard.rescue_modified(
+                integration_dir, modified, user_dir,
+            )
+        except OSError as exc:
+            _LOGGER.warning("user overrides: rescue copy failed: %s", exc)
+            rescue = overrides_guard.RescueResult()
+        if rescue.copied:
+            _LOGGER.warning(
+                "user overrides: %d edited shipped overrides.py file(s) copied "
+                "to %s so updates do not lose them: %s",
+                len(rescue.copied), user_dir, ", ".join(rescue.copied),
+            )
+        report = apply_user_overrides(user_dir)
+        report.modified = modified
+        report.rescued = rescue.copied
+        report.rescue_skipped = rescue.already_present
+        registry._USER_OVERRIDES_REPORT = report
+        return report

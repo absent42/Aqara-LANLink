@@ -234,3 +234,31 @@ def test_overlay_platform_override_reverts_recognition_event_to_binary():
     ]
     assert len(pet) == 1
     assert isinstance(pet[0], BinarySensorDescriptor)
+
+
+def test_overlay_yields_to_user_override_paths(monkeypatch):
+    from custom_components.aqara_lanlink.device import build_descriptors as bd_mod
+    from custom_components.aqara_lanlink.device.overlay import Overlay
+    from custom_components.aqara_lanlink.device.traits import TraitSpec
+
+    model = "lumi.test.yield"
+    user_spec = TraitSpec(id="1.1.1", wire_path="1.1.1", name="UserFixed", data_type="bool")
+    scan_spec = TraitSpec(id="1.1.1", wire_path="1.1.1", name="auto_1.1.1", data_type="bool")
+    other = TraitSpec(id="1.1.2", wire_path="1.1.2", name="auto_1.1.2", data_type="bool")
+    monkeypatch.setattr(bd_mod.catalog, "all_traits_for_model",
+                        lambda m: {"1.1.1": user_spec})
+    monkeypatch.setattr(bd_mod.catalog, "user_override_paths",
+                        lambda m: frozenset({"1.1.1"}))
+    monkeypatch.setattr(bd_mod.catalog, "endpoints_for_model", lambda m: {})
+    seen = {}
+    monkeypatch.setattr(bd_mod, "classify_v3",
+                        lambda model, endpoints, merged: seen.update(merged) or [])
+    monkeypatch.setattr(bd_mod, "build_setting_descriptors", lambda m: [])
+    overlay = Overlay()
+    for spec in (scan_spec, other):
+        overlay.set_trait(model=model, pid=spec.wire_path, spec=spec,
+                          discovered_from="cloud_scan",
+                          discovered_at=datetime.now(timezone.utc))
+    bd_mod.build_descriptors(model, overlay)
+    assert seen["1.1.1"].name == "UserFixed"      # local file wins
+    assert seen["1.1.2"].name == "auto_1.1.2"     # other overlay entries still apply

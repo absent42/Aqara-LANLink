@@ -187,9 +187,19 @@ def build_descriptors(model: str, overlay: Overlay) -> list[AnyDescriptor]:
     (`overlay.traits_for_model`), merges them with override-on-top
     semantics, then hands the result to `classify_v3` for endpoint-aware
     composition.
+
+    Overlay entries at wire paths named by the local user override file
+    are dropped, so the user file wins over the scan overlay.
     """
     catalogue = catalog.all_traits_for_model(model)
-    overlay_traits = overlay.traits_for_model(model)
+    # The local user override file (/config/aqara_lanlink/overrides) wins over
+    # the scan overlay: the overlay cannot be edited, so the user corrects an
+    # accepted trait there. Drop overlay entries at paths the user file names.
+    user_paths = catalog.user_override_paths(model)
+    overlay_traits = {
+        wp: spec for wp, spec in overlay.traits_for_model(model).items()
+        if wp not in user_paths
+    }
     merged = _merge_overlay_into_catalogue(catalogue, overlay_traits)
     endpoints = catalog.endpoints_for_model(model)
     return classify_v3(model, endpoints, merged) + build_setting_descriptors(model)

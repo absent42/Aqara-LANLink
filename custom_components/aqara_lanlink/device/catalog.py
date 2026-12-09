@@ -178,6 +178,14 @@ def ptz_features_for_model(model: str) -> frozenset[str]:
     return frozenset(caps.get("ptz", ()))
 
 
+def user_override_paths(model: str) -> frozenset[str]:
+    """Wire paths a local user override file names for `model`.
+
+    The scan overlay yields at these paths so the user's file wins.
+    """
+    return _reg()._USER_OVERRIDE_PATHS.get(model, frozenset())
+
+
 def is_camera_model(model: str) -> bool:
     """True when the V3 catalogue marks any endpoint of `model` with deviceType 'Camera'.
 
@@ -245,6 +253,7 @@ __all__ = [
     "iter_all_traits",
     "power_class_for_model",
     "ptz_features_for_model",
+    "user_override_paths",
     "reset_for_tests",
     "settings_for_model",
 ]

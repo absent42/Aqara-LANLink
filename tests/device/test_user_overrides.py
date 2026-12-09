@@ -146,3 +146,103 @@ def test_missing_dicts_mean_no_changes(tmp_path):
 def test_invalid_files_raise(tmp_path, src, message):
     with pytest.raises(uo.UserOverridesError, match=message):
         _load(tmp_path, src)
+
+
+from custom_components.aqara_lanlink import overrides_guard
+from custom_components.aqara_lanlink.device import catalog
+
+
+def _user_file(tmp_path: Path, name: str, src: str) -> Path:
+    d = tmp_path / "config" / "aqara_lanlink" / "overrides"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / name).write_text(textwrap.dedent(src))
+    return d
+
+
+def test_apply_replaces_drops_and_merges(monkeypatch, tmp_path):
+    _synth_package(monkeypatch, tmp_path, "synth_plug", _PLUG_SRC)
+    user_dir = _user_file(tmp_path, "synth_plug.py", """
+        from dataclasses import replace
+        OVERRIDES = {"1.1.1": replace(BASE_TRAITS["1.1.1"], name="Relay"), "1.1.2": None}
+        SETTINGS_OVERRIDES = {"4.4.85": None}
+        CAPABILITIES = {"ptz": ["zoom"]}
+    """)
+    report = uo.apply_user_overrides(user_dir)
+    assert report.applied == ["synth_plug.py"]
+    for model in ("lumi.test.p1", "lumi.test.p2"):
+        traits = catalog.all_traits_for_model(model)
+        assert traits["1.1.1"].name == "Relay"
+        assert "1.1.2" not in traits
+        assert catalog.settings_for_model(model) == {}
+        assert catalog.ptz_features_for_model(model) == frozenset({"zoom"})
+
+
+def test_apply_is_idempotent(monkeypatch, tmp_path):
+    _synth_package(monkeypatch, tmp_path, "synth_plug", _PLUG_SRC)
+    user_dir = _user_file(tmp_path, "synth_plug.py",
+                          'OVERRIDES = {"1.1.2": None}\n')
+    uo.apply_user_overrides(user_dir)
+    uo.apply_user_overrides(user_dir)
+    assert set(catalog.all_traits_for_model("lumi.test.p1")) == {"1.1.1"}
+
+
+def test_apply_reports_broken_and_unknown_files(monkeypatch, tmp_path):
+    _synth_package(monkeypatch, tmp_path, "synth_plug", _PLUG_SRC)
+    user_dir = _user_file(tmp_path, "synth_plug.py", "raise RuntimeError('boom')\n")
+    _user_file(tmp_path, "nope_pkg.py", "OVERRIDES = {}\n")
+    _user_file(tmp_path, "_helper.py", "X = 1\n")
+    report = uo.apply_user_overrides(user_dir)
+    assert report.applied == []
+    assert report.errors == {"synth_plug.py": "RuntimeError: boom"}
+    assert report.unknown == ["nope_pkg.py"]
+    # A broken file leaves the shipped data in place.
+    assert set(catalog.all_traits_for_model("lumi.test.p1")) == {"1.1.1", "1.1.2"}
+
+
+def test_apply_without_folder_is_a_no_op(monkeypatch, tmp_path):
+    _synth_package(monkeypatch, tmp_path, "synth_plug", _PLUG_SRC)
+    report = uo.apply_user_overrides(tmp_path / "missing")
+    assert (report.applied, report.errors, report.unknown) == ([], {}, [])
+
+
+def test_ensure_runs_once_and_rescues(monkeypatch, tmp_path):
+    _synth_package(monkeypatch, tmp_path, "synth_plug", _PLUG_SRC)
+    integration = tmp_path / "integration"
+    shipped = integration / "device" / "models" / "synth_plug"
+    shipped.mkdir(parents=True)
+    (shipped / "overrides.py").write_text("OVERRIDES = {}\n")
+    overrides_guard.write_manifest(integration)
+    (shipped / "overrides.py").write_text('OVERRIDES = {"1.1.2": None}\n')
+
+    config = tmp_path / "config"
+    report = uo.ensure_user_overrides(config, integration)
+    assert report.modified == ["synth_plug"]
+    assert report.rescued == ["synth_plug"]
+    assert report.applied == ["synth_plug.py"]
+    assert (uo.user_overrides_dir(config) / "synth_plug.py").exists()
+    assert "1.1.2" not in catalog.all_traits_for_model("lumi.test.p1")
+    # Second call returns the cached report without re-running.
+    assert uo.ensure_user_overrides(config, integration) is report
+
+
+def test_real_package_override(tmp_path):
+    """End to end against a real shipped package (plug_aeu002)."""
+    registry.reset_for_tests()
+    registry.get_device_class("anything")
+    mod, models = registry._PACKAGES["plug_aeu002"]
+    wire_path = next(iter(mod.TRAITS))
+    user_dir = _user_file(tmp_path, "plug_aeu002.py",
+                          f'OVERRIDES = {{"{wire_path}": None}}\n')
+    report = uo.apply_user_overrides(user_dir)
+    assert report.applied == ["plug_aeu002.py"]
+    for model in models:
+        assert wire_path not in catalog.all_traits_for_model(model)
+
+
+def test_user_override_paths_recorded(monkeypatch, tmp_path):
+    _synth_package(monkeypatch, tmp_path, "synth_plug", _PLUG_SRC)
+    user_dir = _user_file(tmp_path, "synth_plug.py",
+                          'OVERRIDES = {"1.1.2": None, "7.7.7": None}\n')
+    uo.apply_user_overrides(user_dir)
+    assert catalog.user_override_paths("lumi.test.p1") == frozenset({"1.1.2", "7.7.7"})
+    assert catalog.user_override_paths("lumi.unknown") == frozenset()
