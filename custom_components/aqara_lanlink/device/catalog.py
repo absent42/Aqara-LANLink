@@ -178,6 +178,18 @@ def ptz_features_for_model(model: str) -> frozenset[str]:
     return frozenset(caps.get("ptz", ()))
 
 
+def package_for_model(model: str) -> str | None:
+    """Model package directory name (e.g. "plug_aeu002") for `model`, or None.
+
+    The name a local override file must use:
+    /config/aqara_lanlink/overrides/<package>.py.
+    """
+    for pkg, (_mod, models) in _reg()._PACKAGES.items():
+        if model in models:
+            return pkg
+    return None
+
+
 def user_override_paths(model: str) -> frozenset[str]:
     """Wire paths a local user override file names for `model`.
 
@@ -252,6 +264,7 @@ __all__ = [
     "is_camera_model",
     "iter_all_traits",
     "power_class_for_model",
+    "package_for_model",
     "ptz_features_for_model",
     "user_override_paths",
     "reset_for_tests",

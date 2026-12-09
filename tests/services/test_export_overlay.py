@@ -103,3 +103,24 @@ def test_render_header_marks_output_as_draft():
     assert "DRAFT" in header
     assert "not PR-ready" in header
     assert "LANLink" in header  # wire-level testing is called out
+
+
+def test_render_header_names_package_and_local_path():
+    with patch(
+        "custom_components.aqara_lanlink.services.export_overlay.package_for_model",
+        return_value="plug_aeu002",
+    ):
+        out = render_overlay(_populated_overlay(), model="lumi.test")
+    header = out.split("OVERRIDES:")[0]
+    assert "/config/aqara_lanlink/overrides/plug_aeu002.py" in header
+    assert "device/models/plug_aeu002/overrides.py" in header
+    assert "not PR-ready" in header  # Task 4 wording kept
+
+
+def test_render_header_unknown_package_placeholder():
+    with patch(
+        "custom_components.aqara_lanlink.services.export_overlay.package_for_model",
+        return_value=None,
+    ):
+        out = render_overlay(_populated_overlay(), model="lumi.test")
+    assert "/config/aqara_lanlink/overrides/<package>.py" in out

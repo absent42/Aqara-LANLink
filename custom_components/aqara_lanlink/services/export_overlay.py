@@ -7,7 +7,8 @@ The output is a DRAFT for contributors, not a submittable change: scan
 proposals carry guessed data types and placeholder names, and the snippet
 omits trait identity fields (endpoint_id, function_code, trait_code). A
 contributor completes and hardware-tests the entries before proposing them
-upstream.
+upstream. The header names the local override file
+(/config/aqara_lanlink/overrides/<package>.py) and the shipped file for a pull request.
 
 The renderer is a pure function (`render_overlay`) so tests can verify
 it without touching HA's persistent-notification infrastructure.
@@ -20,6 +21,7 @@ from homeassistant.components import persistent_notification as pn
 from homeassistant.core import HomeAssistant, ServiceCall
 
 from ..const import DOMAIN
+from ..device.catalog import package_for_model
 from ..device.overlay import Overlay
 from ..device.traits import TraitSpec
 
@@ -43,14 +45,19 @@ def render_overlay(overlay: Overlay, *, model: str | None) -> str:
 def _render_model_section(overlay: Overlay, model: str) -> str:
     traits = overlay.traits_for_model(model)
     provenance = overlay.all_provenance().get(model, {})
+    pkg = package_for_model(model) or "<package>"
     header = (
-        f"# {model} - DRAFT override entries from a cloud scan, not PR-ready.\n"
+        f"# {model} (model package {pkg}) - DRAFT override entries from a\n"
+        f"# cloud scan, not PR-ready.\n"
         f"# Each entry has a guessed data_type and a placeholder or generic name,\n"
         f"# and lacks endpoint_id/function_code/trait_code, platform, units and\n"
-        f"# labels. Before proposing an entry in a pull request: confirm on real\n"
-        f"# hardware that the wire path reports over LANLink (and actuates the\n"
-        f"# device, if writable), complete the missing fields, and add tests.\n"
-        f"# See docs/adding-device-support.md (Tier B).\n"
+        f"# labels. Complete and hardware-test every entry you keep: the wire\n"
+        f"# path must report over LANLink (and actuate the device, if writable).\n"
+        f"# Keep locally (survives updates): /config/aqara_lanlink/overrides/"
+        f"{pkg}.py, then restart Home Assistant.\n"
+        f"# Propose upstream: custom_components/aqara_lanlink/device/models/"
+        f"{pkg}/overrides.py in a pull request, with tests.\n"
+        f"# See docs/adding-device-support.md (Before you open a PR).\n"
         f"OVERRIDES: dict[str, TraitSpec | None] = {{"
     )
     rows: list[str] = []

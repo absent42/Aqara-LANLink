@@ -246,3 +246,9 @@ def test_user_override_paths_recorded(monkeypatch, tmp_path):
     uo.apply_user_overrides(user_dir)
     assert catalog.user_override_paths("lumi.test.p1") == frozenset({"1.1.2", "7.7.7"})
     assert catalog.user_override_paths("lumi.unknown") == frozenset()
+
+
+def test_package_for_model(monkeypatch, tmp_path):
+    _synth_package(monkeypatch, tmp_path, "synth_plug", _PLUG_SRC)
+    assert catalog.package_for_model("lumi.test.p2") == "synth_plug"
+    assert catalog.package_for_model("lumi.unknown") is None
