@@ -53,6 +53,13 @@ TO_REDACT = frozenset(
     }
 )
 
+# Keys redacted in the translation_placeholders and data of this
+# integration's repair issues, which diagnostics include (Home Assistant
+# 2027.1+ reads this constant; older cores ignore it). "did" appears in the
+# scan_review and scan_failure issues; "details" is the candidate_paths
+# text, which lists device ids and the user's device names.
+ISSUE_KEYS_TO_REDACT = {"did", "details"}
+
 
 def _model_from_device_entry(device_entry: DeviceEntry) -> str | None:
     for ident in device_entry.identifiers:

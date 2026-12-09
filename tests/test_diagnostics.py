@@ -144,3 +144,12 @@ async def test_diagnostics_does_not_import_learned_path_cache():
     import custom_components.aqara_lanlink.diagnostics as diag_mod
     assert "LearnedPathCache" not in dir(diag_mod)
     assert "path_cache" not in dir(diag_mod)
+
+
+def test_issue_keys_to_redact_cover_identifying_issue_fields():
+    """Repair issue placeholders/data carrying device ids or names are
+    redacted when diagnostics include the issues (HA 2027.1+)."""
+    from custom_components.aqara_lanlink.diagnostics import ISSUE_KEYS_TO_REDACT
+
+    assert isinstance(ISSUE_KEYS_TO_REDACT, set)
+    assert {"did", "details"} <= ISSUE_KEYS_TO_REDACT
