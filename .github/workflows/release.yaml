@@ -13,6 +13,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Write overrides manifest
+        run: python3 -I custom_components/aqara_lanlink/overrides_guard.py write-manifest
+
       - name: Create zip
         run: |
           cd custom_components/aqara_lanlink
