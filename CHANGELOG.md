@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Events: every Doorbell.ButtonEvent trait on a Doorbell endpoint now gets its own event entity; previously only the first was exposed and the rest were silently dropped
 - Hub: quiet event-driven devices no longer raise a push_stalled Repair advising a hub reboot or factory reset; existing push_stalled issues are cleared on load (#8, thanks @copystring)
 - Hub: forwarding diagnostic shows on for a recent report in the current session, off when the tunnel is down (it stays available instead of going unavailable), and unknown otherwise (#8, thanks @copystring)
 

@@ -230,3 +230,25 @@ def test_every_catalogue_button_event_is_an_event_descriptor():
         "ButtonEvent traits missing EventDescriptor classification:\n"
         + "\n".join(f"  {model} {path}" for model, path in offenders)
     )
+
+
+def test_every_doorbell_button_event_on_endpoint_gets_an_event():
+    """A Doorbell endpoint with two ButtonEvent traits emits a doorbell event
+    entity for each, not only the first, matching _fallback's behaviour on
+    other endpoint types."""
+    second = dataclasses.replace(
+        _button_event(), id="9.170.32929", wire_path="9.170.32929",
+    )
+    descs = doorbell.compose(
+        endpoint_id=9,
+        traits={
+            "9.170.32928": _button_event(),
+            "9.170.32929": second,
+            "9.170.32960": _volume(),
+        },
+        context=_ctx(),
+    )
+    events = [d for d in descs if isinstance(d, EventDescriptor)]
+    assert [e.trigger_trait.id for e in events] == ["9.170.32928", "9.170.32929"]
+    assert all(e.device_class == EventDeviceClass.DOORBELL for e in events)
+    assert any(isinstance(d, NumberDescriptor) for d in descs)
