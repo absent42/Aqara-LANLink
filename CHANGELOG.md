@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [0.5.4] - Unreleased
 
+### Added
+
+- Cameras: new option **Python interpreter for the two-way audio bridge** sets the interpreter written into the go2rtc exec source, for a go2rtc that runs outside the Home Assistant container such as the go2rtc app. Left empty, Home Assistant's own Python is used as before. Hubs without a built-in camera now show this option when they have camera devices; an invalid stored value falls back to the default (ported from Aqara Camera 2-Way Audio)
+
 ### Changed
 
 - Events: Button.ButtonEvent and Doorbell.ButtonEvent are exposed as event entities on any endpoint type, including Switch and Camera endpoints (e.g. G4 doorbells); the former button-event sensor moves from the `sensor` to the `event` domain, so automations using it must be updated (#8, thanks @copystring)
@@ -26,6 +30,7 @@ All notable changes to this project will be documented in this file.
 - Entities: renaming an entity's entity_id on Home Assistant 2026.11 and later changes it in place instead of removing and re-adding the entity
 - Cameras: `play_audio_file` releases the camera's voice session once the file is sent, including on error; it previously held the camera in talk mode and blocked browser two-way audio until reload. Playback is paced against a fixed clock and waits for the camera to finish before closing, so long files no longer drift and the tail is no longer cut off (ported from Aqara Camera 2-Way Audio, thanks @petrouv)
 - Cameras: the two-way audio bridge reassembles split and coalesced control packets, ignores stale acknowledgements, ends the session when the camera stops answering heartbeats, and streams encoder output without blocking on partial reads (ported from Aqara Camera 2-Way Audio, thanks @alikorkmaz)
+- Docs: two-way audio needs a go2rtc that loads `go2rtc.yaml`; Home Assistant's built-in go2rtc does not and only runs `ffmpeg`, so a separately run go2rtc is required. The README, services, troubleshooting and FAQ pages explain the setup and note that Home Assistant's Labs two-way audio is not supported
 - Cameras: go2rtc config errors are logged without exception text, which can include RTSP credentials (ported from Aqara Camera 2-Way Audio, thanks @artemdanielov)
 
 ### Removed

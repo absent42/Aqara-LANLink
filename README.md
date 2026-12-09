@@ -59,7 +59,11 @@ For a deeper look at the workings and protocol details, see
   obtained externally. Only the resulting session token is stored; credentials
   are not retained.
 - go2rtc (optional, required for camera streaming and two-way audio). The
-  integration declares it as an `after_dependency`.
+  integration declares it as an `after_dependency`. Live two-way audio needs a
+  go2rtc that loads `<config>/go2rtc.yaml`; Home Assistant's built-in go2rtc
+  does not, so on most installs this means running go2rtc separately, for
+  example the go2rtc app. See
+  [Which go2rtc to use](docs/services.md#which-go2rtc-to-use).
 
 ## Installation
 
@@ -126,8 +130,8 @@ The hub entry is created and Home Assistant connects immediately.
 3. Select a device and click **Next**. Cameras prompt for RTSP credentials in a
    follow-up step.
 4. Repeat for each device you want to add.
-5. Reload the integration to create the device entities, or if adding a device 
-   with go2rtc streams restart HA.
+5. Reload the integration to create the device entities. For two-way audio,
+   restart the go2rtc that loads `go2rtc.yaml` so it picks up the new stream.
 
 Re-authentication: if the Aqara cloud no longer accepts the stored session
 token (e.g. during the subscribe and seed re-arm), Home Assistant surfaces a

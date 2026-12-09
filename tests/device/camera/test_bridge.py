@@ -204,6 +204,24 @@ class TestBridgeStandaloneLaunch:
         assert "ImportError" not in output, output
         assert "cannot import name" not in output, output
 
+    def test_starts_without_site_packages(self, tmp_path):
+        """bridge.py must run under a Python with no Home Assistant installed.
+
+        A go2rtc outside Home Assistant (for example the go2rtc app) runs the
+        bridge with its own interpreter. ``-I -S`` hides site-packages, so
+        Home Assistant, voluptuous and PyYAML cannot be imported.
+        """
+        proc = subprocess.run(
+            [sys.executable, "-I", "-S", _BRIDGE_PATH],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            cwd=tmp_path,
+        )
+        assert "ModuleNotFoundError" not in proc.stderr, proc.stderr
+        assert "Usage:" in proc.stderr, proc.stderr
+        assert proc.returncode == 1
+
     def test_does_not_import_home_assistant(self):
         """Loading bridge.py must not import Home Assistant or the integration.
 

@@ -104,7 +104,21 @@ def _log_config_error(action: str, path: Path, err: Exception) -> None:
     _LOGGER.warning("Failed to %s go2rtc config at %s (%s)", action, path, detail)
 
 
-def build_exec_source(config_dir: str, camera_ip: str) -> str:
+def is_valid_interpreter(python: str) -> bool:
+    """Return whether a bridge interpreter is safe to place in an exec source.
+
+    The exec command is split on whitespace and its options on #, so either
+    would inject extra argv elements or go2rtc options. A bare name such as
+    python3 is allowed: go2rtc resolves it through PATH.
+    """
+    return bool(python) and python.isprintable() and not any(
+        c.isspace() or c == "#" for c in python
+    )
+
+
+def build_exec_source(
+    config_dir: str, camera_ip: str, python: str | None = None
+) -> str:
     """Build the go2rtc exec source URL for the backchannel bridge.
 
     The exec source tells go2rtc to spawn the bridge script when a browser
@@ -112,13 +126,21 @@ def build_exec_source(config_dir: str, camera_ip: str) -> str:
     decoder. SIGTERM lets its cleanup send STOP_VOICE, with a ten-second
     graceful-stop wait limit on go2rtc builds supporting it.
 
+    python is the interpreter go2rtc runs the bridge with; None or empty
+    means Home Assistant's own interpreter. A go2rtc in another container
+    (such as the go2rtc app) needs an interpreter that exists there.
+
     go2rtc uses exec.Command (not a shell), so we pass the absolute script
     path. go2rtc's ParseQuery splits on # (not &) for multiple parameters.
 
     Raises ValueError if camera_ip is not a literal IP or strict hostname:
     go2rtc tokenizes this string on whitespace, so an unsafe host could inject
-    extra argv tokens into the spawned command.
+    extra argv tokens into the spawned command. Raises ValueError for an
+    interpreter that is_valid_interpreter rejects.
     """
+    interpreter = python or sys.executable
+    if not is_valid_interpreter(interpreter):
+        raise ValueError("Invalid bridge interpreter")
     validate_host(camera_ip)
     bridge_script = (
         Path(config_dir)
@@ -128,7 +150,7 @@ def build_exec_source(config_dir: str, camera_ip: str) -> str:
         / "camera"
         / "bridge.py"
     )
-    return f"exec:{sys.executable} {bridge_script} {camera_ip}{_EXEC_SUFFIX}"
+    return f"exec:{interpreter} {bridge_script} {camera_ip}{_EXEC_SUFFIX}"
 
 
 def build_rtsp_source(

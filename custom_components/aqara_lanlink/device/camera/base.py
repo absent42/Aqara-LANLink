@@ -33,6 +33,7 @@ from . import go2rtc_ownership as _ownership
 from .const import (
     AAC_FRAME_SAMPLES,
     CHANNELS,
+    CONF_BRIDGE_PYTHON,
     FRAME_DURATION,
     MAX_AAC_FILE_BYTES,
     PLAYBACK_DRAIN_DELAY,
@@ -416,7 +417,10 @@ class CameraDevice(Device):
         # AAC preserved (audio=copy keeps MSE compatibility) plus an opus
         # mix (WebRTC compatibility).
         ffmpeg_source = f"ffmpeg:{stream_name}#video=copy#audio=opus#audio=copy"
-        exec_source = _go2rtc.build_exec_source(hass.config.config_dir, camera_ip)
+        exec_source = _go2rtc.build_exec_source(
+            hass.config.config_dir, camera_ip,
+            python=_bridge_python(entry, camera_ip),
+        )
 
         sources = [rtsp_source, ffmpeg_source, exec_source]
         owned_name, owned_digest = (
@@ -565,6 +569,26 @@ def _resolve_camera_for_call(hass: Any, call: Any) -> "CameraDevice":
     raise ServiceValidationError(
         f"device_id {device_id} is not an Aqara camera",
     )
+
+
+def _bridge_python(entry: Any, camera_ip: str) -> str | None:
+    """The configured bridge interpreter, or None for Home Assistant's own.
+
+    The options flow rejects invalid values; a hand-edited entry falls back
+    to the default instead of failing camera setup.
+    """
+    if entry is None:
+        return None
+    value = entry.options.get(CONF_BRIDGE_PYTHON) or None
+    if value is not None and not (
+        isinstance(value, str) and _go2rtc.is_valid_interpreter(value)
+    ):
+        _LOGGER.warning(
+            "Ignoring invalid bridge interpreter for %s; using Home Assistant's",
+            camera_ip,
+        )
+        return None
+    return value
 
 
 def _is_sounds_path(hass: Any, file_path: str) -> bool:

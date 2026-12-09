@@ -225,4 +225,46 @@ url: aqara_lanlink_192_168_1_50
 
 Replace `192_168_1_50` with the underscored IP of your camera.
 
+### Which go2rtc to use
+
+**Home Assistant's built-in go2rtc cannot carry two-way audio.** Home Assistant
+starts its own go2rtc with a config file it generates itself. That config does
+not include `<config>/go2rtc.yaml`, where this integration writes its streams,
+and it only allows go2rtc to run `ffmpeg`, so the bridge would be blocked even
+if the stream were loaded. Restarting Home Assistant does not change this. A
+WebRTC card pointed at `aqara_lanlink_<ip>` on the built-in go2rtc fails with
+`stream not found`.
+
+Home Assistant's go2rtc does create its own stream for each camera entity,
+named `aqara_lanlink_<subentry id>_camera_ch<N>` (enable `debug_ui` for the
+go2rtc integration to see the exact names). These carry the camera's video and
+audio but have no microphone path: fine for viewing and listening, not for
+talking.
+
+**For two-way audio, run a go2rtc that loads `<config>/go2rtc.yaml`**, such as
+the go2rtc app (AlexxIT repository) on Home Assistant OS, or a standalone go2rtc
+on another install type. Then:
+
+1. Point the WebRTC custom component at that go2rtc server in its integration
+   settings.
+2. In this integration's options (**Settings > Devices & Services > Aqara
+   LANLink > Configure**), set **Python interpreter for the two-way audio
+   bridge** to an interpreter that exists inside that go2rtc's environment,
+   typically `python3`. By default the integration writes Home Assistant's own
+   interpreter path into the stream, which only exists when go2rtc runs in the
+   Home Assistant container. The bridge needs only the Python standard library;
+   `ffmpeg` must be on that environment's `PATH`. A bare name is looked up on
+   go2rtc's `PATH`; spaces and `#` are not allowed. The setting applies to
+   every camera on the hub.
+3. Make sure that go2rtc sees the integration's files at the same path Home
+   Assistant does (normally
+   `/config/custom_components/aqara_lanlink/device/camera/bridge.py`).
+4. Restart that go2rtc after the integration writes or updates
+   `go2rtc.yaml`, including after changing the interpreter.
+
+Home Assistant's own camera two-way audio (a Labs preview feature) is not
+supported. It sends microphone audio through the camera's RTSP stream, which
+Aqara cameras do not accept; they need the bridge, which Home Assistant's
+go2rtc will not run.
+
 If two-way audio is not working, see [troubleshooting.md](troubleshooting.md).

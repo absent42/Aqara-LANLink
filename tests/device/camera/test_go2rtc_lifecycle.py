@@ -48,7 +48,7 @@ def _subentry(did: str = DID, ip: str = IP):
 
 
 def _entry(data: dict | None = None):
-    return SimpleNamespace(entry_id="e1", data=dict(data or {}))
+    return SimpleNamespace(entry_id="e1", data=dict(data or {}), options={})
 
 
 def _hass(config_dir: Path):
@@ -162,6 +162,33 @@ async def test_unload_leaves_stream_in_place(tmp_path):
     await device.async_unload()
 
     assert STREAM in _streams(tmp_path)
+
+
+async def test_bridge_interpreter_option_is_written_to_exec_source(tmp_path):
+    hass, entry = _hass(tmp_path), _entry()
+    await _setup_camera(hass, entry)
+    entry.options = {"bridge_python": "python3"}
+
+    await _setup_camera(hass, entry)
+
+    exec_source = _streams(tmp_path)[STREAM][-1]
+    assert exec_source.startswith("exec:python3 ")
+    # The owned stream was rewritten and the snapshot follows it.
+    assert own.get_snapshot(entry, DID)[1] == go2rtc.sources_digest(
+        _streams(tmp_path)[STREAM]
+    )
+
+
+@pytest.mark.parametrize("stored", ["python3 -c x", "py#thon", 3])
+async def test_invalid_stored_interpreter_falls_back(tmp_path, stored, caplog):
+    hass, entry = _hass(tmp_path), _entry()
+    entry.options = {"bridge_python": stored}
+
+    with patch.object(go2rtc.sys, "executable", "/usr/bin/python3"):
+        await _setup_camera(hass, entry)
+
+    assert _streams(tmp_path)[STREAM][-1].startswith("exec:/usr/bin/python3 ")
+    assert "Ignoring invalid bridge interpreter" in caplog.text
 
 
 # ---------------------------------------------------------------------------

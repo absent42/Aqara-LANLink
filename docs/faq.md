@@ -69,4 +69,6 @@ details.
 
 Two-way audio (talk-back) is supported via the go2rtc backchannel. You will need the AlexxIT WebRTC card configured with a `url:` stream reference (not `entity:`). The `url:` form is required for the backchannel to function correctly.
 
-See [services.md](services.md) for setup instructions and the required go2rtc configuration.
+It also needs a go2rtc that loads `<config>/go2rtc.yaml` and may run the bridge script. Home Assistant's built-in go2rtc does neither, so run go2rtc separately (for example the go2rtc app) and set the bridge interpreter in the integration options.
+
+See [services.md](services.md#which-go2rtc-to-use) for setup instructions and the required go2rtc configuration.

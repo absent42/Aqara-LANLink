@@ -259,10 +259,13 @@ Using `entity:` bypasses the backchannel and two-way audio will not function.
 
 **Resolution:**
 
-1. Verify go2rtc is running and that its configuration file includes the
-   stream written by this integration. Restart Home Assistant after the
-   integration first writes or updates the stream; go2rtc only reads its
-   configuration at start.
+1. Verify the go2rtc your WebRTC card uses actually loads
+   `<config>/go2rtc.yaml`. Home Assistant's built-in go2rtc does not, and only
+   runs `ffmpeg`; two-way audio needs a separately run go2rtc such as the
+   go2rtc app, with the bridge interpreter option set. See
+   [Which go2rtc to use](services.md#which-go2rtc-to-use).
+   Restart that go2rtc after the integration first writes or updates the
+   stream; go2rtc only reads its configuration at start.
    The integration only rewrites or removes a stream it wrote and that has not
    been edited since. If you have customised the stream in go2rtc.yaml, it is
    left alone and a warning is logged; delete the stream to let the integration

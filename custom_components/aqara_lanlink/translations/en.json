@@ -70,15 +70,30 @@
                     "camera_ip": "Camera IP address",
                     "rtsp_username": "RTSP username",
                     "rtsp_password": "RTSP password",
-                    "backchannel_channel": "Two-way-audio channel (1 high, 2 medium, 3 low)"
+                    "backchannel_channel": "Two-way-audio channel (1 high, 2 medium, 3 low)",
+                    "bridge_python": "Python interpreter for the two-way audio bridge"
+                },
+                "data_description": {
+                    "bridge_python": "Interpreter go2rtc uses to run the two-way audio bridge, for example python3. Leave empty to use Home Assistant's own Python, which works only when go2rtc runs in the Home Assistant container. Set this when go2rtc runs separately, such as the go2rtc app. Applies to every camera on this hub. No spaces or # characters."
+                }
+            },
+            "bridge": {
+                "title": "Two-way audio",
+                "description": "Settings shared by the cameras on this hub.",
+                "data": {
+                    "bridge_python": "Python interpreter for the two-way audio bridge"
+                },
+                "data_description": {
+                    "bridge_python": "Interpreter go2rtc uses to run the two-way audio bridge, for example python3. Leave empty to use Home Assistant's own Python, which works only when go2rtc runs in the Home Assistant container. Set this when go2rtc runs separately, such as the go2rtc app. Applies to every camera on this hub. No spaces or # characters."
                 }
             }
         },
         "error": {
-            "invalid_host": "Enter a valid IP address or hostname (no spaces or special characters)."
+            "invalid_host": "Enter a valid IP address or hostname (no spaces or special characters).",
+            "invalid_bridge_python": "Enter a single interpreter name or path, without spaces or # characters."
         },
         "abort": {
-            "not_a_camera": "This hub has no built-in camera, so there is nothing to configure."
+            "not_a_camera": "This hub has no cameras, so there is nothing to configure."
         }
     },
     "config_subentries": {

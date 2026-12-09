@@ -30,6 +30,11 @@ HEARTBEAT_INTERVAL = 5.0  # seconds
 TCP_CONNECT_TIMEOUT = 3.0  # seconds
 
 # AAC-LC framing for the camera's 16 kHz mono audio path.
+# Hub entry option: the Python interpreter go2rtc uses to run bridge.py.
+# Absent or empty means Home Assistant's own interpreter, which only a go2rtc
+# running in the same container can execute.
+CONF_BRIDGE_PYTHON = "bridge_python"
+
 AAC_SAMPLE_RATE = 16000
 AAC_FRAME_SAMPLES = 1024
 FRAME_DURATION = AAC_FRAME_SAMPLES / AAC_SAMPLE_RATE  # 0.064s

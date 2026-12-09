@@ -2481,6 +2481,123 @@ class TestOptionsFlow:
         assert result["type"] == FlowResultType.ABORT
         assert result["reason"] == "not_a_camera"
 
+    async def test_non_camera_hub_with_camera_subentry_shows_bridge_step(
+        self, hass,
+    ) -> None:
+        """A non-camera hub that has camera subentries gets the bridge
+        interpreter step, and submitting it stores only a non-empty value."""
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            unique_id="lumi1.M3HUB",
+            title="Test M3 Hub",
+            data={
+                CONF_HUB_IP: "192.0.2.10",
+                CONF_HUB_DID: "lumi1.M3HUB",
+                CONF_HUB_MODEL: "lumi.gateway.acn012",
+            },
+            options={"unrelated": 1},
+            subentries_data=[
+                {
+                    "data": {"did": "lumi1.cam", "model": "lumi.camera.agl013"},
+                    "subentry_type": "device",
+                    "title": "Doorbell",
+                    "unique_id": "lumi1.cam",
+                },
+            ],
+        )
+        entry.add_to_hass(hass)
+        icm = patch(
+            "custom_components.aqara_lanlink.config_flow.is_camera_model",
+            side_effect=lambda model: model == "lumi.camera.agl013",
+        )
+        with icm:
+            result = await hass.config_entries.options.async_init(entry.entry_id)
+            assert result["type"] == FlowResultType.FORM
+            assert result["step_id"] == "bridge"
+            assert {str(k) for k in result["data_schema"].schema} == {
+                "bridge_python",
+            }
+
+            result = await hass.config_entries.options.async_configure(
+                result["flow_id"], {"bridge_python": "python3 -c x"},
+            )
+            assert result["type"] == FlowResultType.FORM
+            assert result["errors"] == {"bridge_python": "invalid_bridge_python"}
+
+            result = await hass.config_entries.options.async_configure(
+                result["flow_id"], {"bridge_python": "  python3  "},
+            )
+        assert result["type"] == FlowResultType.CREATE_ENTRY
+        assert entry.options == {"unrelated": 1, "bridge_python": "python3"}
+
+    async def test_bridge_step_cleared_value_restores_default(self, hass) -> None:
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            data={CONF_HUB_DID: "lumi1.M3HUB", CONF_HUB_MODEL: "lumi.gateway.acn012"},
+            options={"bridge_python": "python3"},
+            subentries_data=[
+                {
+                    "data": {"did": "lumi1.cam", "model": "lumi.camera.agl013"},
+                    "subentry_type": "device",
+                    "title": "Doorbell",
+                    "unique_id": "lumi1.cam",
+                },
+            ],
+        )
+        entry.add_to_hass(hass)
+        with patch(
+            "custom_components.aqara_lanlink.config_flow.is_camera_model",
+            side_effect=lambda model: model == "lumi.camera.agl013",
+        ):
+            result = await hass.config_entries.options.async_init(entry.entry_id)
+            # The frontend omits a cleared optional field.
+            result = await hass.config_entries.options.async_configure(
+                result["flow_id"], {},
+            )
+        assert result["type"] == FlowResultType.CREATE_ENTRY
+        assert "bridge_python" not in entry.options
+
+    async def test_camera_hub_rejects_invalid_bridge_python(self, hass) -> None:
+        entry = _camera_hub_entry(hass)
+        with patch.object(
+            config_flow_module.registry,
+            "get_device_class",
+            side_effect=lambda model: G100Device if model == "lumi.camera.agl005" else None,
+        ), patch.object(
+            G100Device, "async_prefill_extras", AsyncMock(return_value=None),
+        ), patch(
+            "custom_components.aqara_lanlink.config_flow.is_camera_model",
+            side_effect=lambda model: model == "lumi.camera.agl005",
+        ):
+            result = await hass.config_entries.options.async_init(entry.entry_id)
+            assert "bridge_python" in {str(k) for k in result["data_schema"].schema}
+            result = await hass.config_entries.options.async_configure(
+                result["flow_id"],
+                {
+                    "camera_ip": "192.0.2.55",
+                    "rtsp_username": "admin",
+                    "rtsp_password": "s3cret",
+                    "backchannel_channel": 1,
+                    "bridge_python": "python3#x",
+                },
+            )
+            assert result["type"] == FlowResultType.FORM
+            assert result["errors"] == {"bridge_python": "invalid_bridge_python"}
+
+            result = await hass.config_entries.options.async_configure(
+                result["flow_id"],
+                {
+                    "camera_ip": "192.0.2.55",
+                    "rtsp_username": "admin",
+                    "rtsp_password": "s3cret",
+                    "backchannel_channel": 1,
+                    "bridge_python": "/usr/bin/python3",
+                },
+            )
+        assert result["type"] == FlowResultType.CREATE_ENTRY
+        assert entry.options["bridge_python"] == "/usr/bin/python3"
+        assert entry.options["camera_ip"] == "192.0.2.55"
+
     async def test_camera_hub_submit_creates_entry_with_options(self, hass) -> None:
         """Submitting the options form for a camera hub must produce a
         CREATE_ENTRY result and persist the four camera fields in entry.options."""

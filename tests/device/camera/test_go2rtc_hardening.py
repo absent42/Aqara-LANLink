@@ -59,6 +59,32 @@ class TestBuildExecSource:
         )
         assert options == "backchannel=1#audio=pcma/8000#killsignal=15#killtimeout=10"
 
+    def test_custom_interpreter_replaces_ha_python(self) -> None:
+        src = build_exec_source("/config", "10.0.0.1", python="python3")
+        command, _ = src.split("#", 1)
+        assert command == (
+            "exec:python3 "
+            "/config/custom_components/aqara_lanlink/device/camera/bridge.py 10.0.0.1"
+        )
+
+    @pytest.mark.parametrize("python", [None, ""])
+    def test_missing_interpreter_uses_ha_python(self, python) -> None:
+        with patch.object(go2rtc_mod.sys, "executable", "/usr/bin/python3"):
+            src = build_exec_source("/config", "10.0.0.1", python=python)
+        assert src.startswith("exec:/usr/bin/python3 ")
+
+    @pytest.mark.parametrize(
+        "python", ["/usr/bin/python 3", "python3#x", "python3\t", "py\x00thon"]
+    )
+    def test_invalid_interpreter_rejected(self, python) -> None:
+        assert not go2rtc_mod.is_valid_interpreter(python)
+        with pytest.raises(ValueError):
+            build_exec_source("/config", "10.0.0.1", python=python)
+
+    @pytest.mark.parametrize("python", ["python3", "/usr/bin/python3.12"])
+    def test_valid_interpreter_accepted(self, python) -> None:
+        assert go2rtc_mod.is_valid_interpreter(python)
+
 
 class TestRegisterStream:
     """register_stream creates or merges into go2rtc.yaml."""

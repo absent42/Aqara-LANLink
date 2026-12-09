@@ -85,6 +85,8 @@ from .const import (
     DOMAIN,
 )
 from .device import registry
+from .device.camera.const import CONF_BRIDGE_PYTHON
+from .device.camera.go2rtc import is_valid_interpreter
 from .device.catalog import is_camera_model
 from .host_validation import is_safe_host
 from .hub.activation import ACTIVATION_PORT, activate_relay
@@ -863,11 +865,38 @@ class AqaraLanLinkConfigFlow(ConfigFlow, domain=DOMAIN):
 # =============================================================================
 
 
-class AqaraLanLinkOptionsFlow(OptionsFlow):
-    """Options flow: camera IP and RTSP credentials for the entry hub.
+def _clean_bridge_python(
+    user_input: Mapping[str, Any],
+) -> tuple[dict[str, Any], bool]:
+    """Normalise the bridge interpreter field; return (options, valid).
 
-    Only meaningful when the entry hub is itself a camera. For a non-camera
-    hub the flow aborts - there is nothing to configure.
+    A cleared field is omitted by the frontend, and empty means Home
+    Assistant's own interpreter, so it is not stored.
+    """
+    options = dict(user_input)
+    bridge_python = str(options.pop(CONF_BRIDGE_PYTHON, "") or "").strip()
+    if bridge_python and not is_valid_interpreter(bridge_python):
+        return options, False
+    if bridge_python:
+        options[CONF_BRIDGE_PYTHON] = bridge_python
+    return options, True
+
+
+def _bridge_python_field(current: str) -> dict[Any, Any]:
+    return {
+        vol.Optional(
+            CONF_BRIDGE_PYTHON, description={"suggested_value": current},
+        ): str,
+    }
+
+
+class AqaraLanLinkOptionsFlow(OptionsFlow):
+    """Options flow: camera settings for the entry hub.
+
+    A camera hub gets its own camera IP and RTSP credentials plus the
+    two-way audio bridge interpreter. A non-camera hub with camera
+    subentries gets only the bridge interpreter. A hub with no cameras
+    aborts - there is nothing to configure.
     """
 
     async def async_step_init(
@@ -875,23 +904,34 @@ class AqaraLanLinkOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         entry = self.config_entry
         hub_model = entry.data.get(CONF_HUB_MODEL, "")
-        device_class = registry.get_device_class(hub_model)
         if not is_camera_model(hub_model):
+            if any(
+                is_camera_model(sub.data.get("model", ""))
+                for sub in entry.subentries.values()
+            ):
+                return await self.async_step_bridge()
             return self.async_abort(reason="not_a_camera")
+        device_class = registry.get_device_class(hub_model)
 
         if user_input is not None:
+            errors: dict[str, str] = {}
             camera_ip = (user_input.get("camera_ip") or "").strip()
             if camera_ip and not is_safe_host(camera_ip):
                 # camera_ip flows into the go2rtc exec source and RTSP URL;
                 # reject anything that is not a literal IP or strict hostname
-                # so it cannot inject into those sinks. Re-show with the user's
-                # values preserved.
+                # so it cannot inject into those sinks.
+                errors["camera_ip"] = "invalid_host"
+            options, bridge_ok = _clean_bridge_python(user_input)
+            if not bridge_ok:
+                errors[CONF_BRIDGE_PYTHON] = "invalid_bridge_python"
+            if errors:
+                # Re-show with the user's values preserved.
                 return self.async_show_form(
                     step_id="init",
                     data_schema=self._camera_options_schema(user_input),
-                    errors={"camera_ip": "invalid_host"},
+                    errors=errors,
                 )
-            return self.async_create_entry(title="", data=user_input)
+            return self.async_create_entry(title="", data=options)
 
         # Defaults: existing options override a best-effort live RTSP read.
         # async_prefill_extras is reused here; it reads the hub's own RTSP
@@ -921,9 +961,36 @@ class AqaraLanLinkOptionsFlow(OptionsFlow):
             "rtsp_username": _default("rtsp_username", ""),
             "rtsp_password": _default("rtsp_password", ""),
             "backchannel_channel": _default("backchannel_channel", 1),
+            CONF_BRIDGE_PYTHON: entry.options.get(CONF_BRIDGE_PYTHON, ""),
         }
         return self.async_show_form(
             step_id="init", data_schema=self._camera_options_schema(defaults),
+        )
+
+    async def async_step_bridge(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        """Bridge interpreter only, for a non-camera hub with cameras."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            options, bridge_ok = _clean_bridge_python(user_input)
+            if bridge_ok:
+                # Keep any other stored options; this step owns only one key.
+                kept = {
+                    k: v for k, v in self.config_entry.options.items()
+                    if k != CONF_BRIDGE_PYTHON
+                }
+                return self.async_create_entry(
+                    title="", data={**kept, **options},
+                )
+            errors[CONF_BRIDGE_PYTHON] = "invalid_bridge_python"
+        current = (user_input or self.config_entry.options).get(
+            CONF_BRIDGE_PYTHON, "",
+        )
+        return self.async_show_form(
+            step_id="bridge",
+            data_schema=vol.Schema(_bridge_python_field(current)),
+            errors=errors,
         )
 
     @staticmethod
@@ -944,6 +1011,7 @@ class AqaraLanLinkOptionsFlow(OptionsFlow):
                     "backchannel_channel",
                     default=defaults.get("backchannel_channel", 1),
                 ): vol.All(vol.Coerce(int), vol.In((1, 2, 3))),
+                **_bridge_python_field(defaults.get(CONF_BRIDGE_PYTHON, "")),
             }
         )
 
