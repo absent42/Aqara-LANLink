@@ -707,7 +707,8 @@ async def test_register_candidate_paths_issue_carries_count_and_details(monkeypa
             return entry
         return None
 
-    fake_reg = MagicMock()
+    # Pre-2026 core: no entry-scoped lookup, so the plain one is used.
+    fake_reg = MagicMock(spec=["async_get_device"])
     fake_reg.async_get_device = _fake_get_device
     monkeypatch.setattr(
         "custom_components.aqara_lanlink.dr.async_get",
@@ -1618,3 +1619,74 @@ async def test_keepalive_hook_drives_silence_rearm(
     coord.on_keepalive()
     await hass.async_block_till_done()
     assert cloud.query_device_traits.await_count > before
+
+
+def _named_device(name: str | None, name_by_user: str | None = None):
+    device = MagicMock()
+    device.name = name
+    device.name_by_user = name_by_user
+    return device
+
+
+def test_resolve_device_label_uses_entry_scoped_lookup(monkeypatch):
+    """On cores with async_get_device_by_identifier the label lookup is
+    scoped to the config entry and never touches the deprecated unscoped
+    async_get_device."""
+    from custom_components.aqara_lanlink import _resolve_device_label
+
+    reg = MagicMock(spec=["async_get_device_by_identifier"])
+    reg.async_get_device_by_identifier.return_value = _named_device(
+        "Hallway vibration", name_by_user="Hall",
+    )
+    monkeypatch.setattr(
+        "custom_components.aqara_lanlink.dr.async_get", lambda hass: reg,
+    )
+
+    assert _resolve_device_label(MagicMock(), "lumi1.VIB_A", "entry-1") == "Hall"
+    reg.async_get_device_by_identifier.assert_called_once_with(
+        ("aqara_lanlink", "lumi1.VIB_A"), "entry-1",
+    )
+
+
+def test_resolve_device_label_falls_back_to_did(monkeypatch):
+    from custom_components.aqara_lanlink import _resolve_device_label
+
+    reg = MagicMock(spec=["async_get_device_by_identifier"])
+    reg.async_get_device_by_identifier.return_value = None
+    monkeypatch.setattr(
+        "custom_components.aqara_lanlink.dr.async_get", lambda hass: reg,
+    )
+    assert _resolve_device_label(MagicMock(), "lumi1.X", "entry-1") == "lumi1.X"
+
+    reg.async_get_device_by_identifier.side_effect = RuntimeError("boom")
+    assert _resolve_device_label(MagicMock(), "lumi1.X", "entry-1") == "lumi1.X"
+
+
+def test_candidate_paths_issue_scopes_label_lookup_to_entry(monkeypatch):
+    """_register_candidate_paths_issue passes its entry id down to the
+    label lookup."""
+    from custom_components.aqara_lanlink import _register_candidate_paths_issue
+
+    cache = MagicMock()
+    cache.new_paths_by_device.return_value = [
+        {"did": "lumi1.VIB_A", "model": "lumi.vibration.agl002",
+         "paths": {"2.164.20536"}},
+    ]
+    cache.new_paths_count.return_value = 1
+    reg = MagicMock(spec=["async_get_device_by_identifier"])
+    reg.async_get_device_by_identifier.return_value = _named_device("Hallway")
+    monkeypatch.setattr(
+        "custom_components.aqara_lanlink.dr.async_get", lambda hass: reg,
+    )
+    captured: dict = {}
+    monkeypatch.setattr(
+        "custom_components.aqara_lanlink.ir.async_create_issue",
+        lambda hass, domain, issue_id, **kw: captured.update(kw),
+    )
+
+    _register_candidate_paths_issue(MagicMock(), "abc123", cache)
+
+    reg.async_get_device_by_identifier.assert_called_once_with(
+        ("aqara_lanlink", "lumi1.VIB_A"), "abc123",
+    )
+    assert "**Hallway**" in captured["translation_placeholders"]["details"]

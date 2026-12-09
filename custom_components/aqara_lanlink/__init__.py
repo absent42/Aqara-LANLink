@@ -167,7 +167,7 @@ async def _options_update_listener(
     await hass.config_entries.async_reload(entry.entry_id)
 
 
-def _resolve_device_label(hass: HomeAssistant, did: str) -> str:
+def _resolve_device_label(hass: HomeAssistant, did: str, entry_id: str) -> str:
     """Return the user-facing label for `did`: HA device-registry name
     when available, else the bare DID. Falls back gracefully so the
     notification still renders if the device entry hasn't been created
@@ -175,16 +175,24 @@ def _resolve_device_label(hass: HomeAssistant, did: str) -> str:
     registering the device)."""
     try:
         dev_reg = dr.async_get(hass)
-        entry = dev_reg.async_get_device(identifiers={(DOMAIN, did)})
+        by_identifier = getattr(dev_reg, "async_get_device_by_identifier", None)
+        if by_identifier is not None:
+            # Identifiers are only unique per config entry on recent cores,
+            # where the unscoped async_get_device is deprecated.
+            device = by_identifier((DOMAIN, did), entry_id)
+        else:
+            # Older cores have no entry-scoped lookup; async_get_device is
+            # not deprecated there.
+            device = dev_reg.async_get_device(identifiers={(DOMAIN, did)})
     except Exception:  # noqa: BLE001 -- best-effort label lookup
         return did
-    if entry is None:
+    if device is None:
         return did
-    return entry.name_by_user or entry.name or did
+    return device.name_by_user or device.name or did
 
 
 def _format_candidates(
-    hass: HomeAssistant, by_device: list[dict],
+    hass: HomeAssistant, by_device: list[dict], entry_id: str,
 ) -> str:
     """Render newly observed paths as a per-device Markdown section.
 
@@ -200,7 +208,7 @@ def _format_candidates(
         paths = sorted(entry["paths"])
         if not paths:
             continue
-        label = _resolve_device_label(hass, did)
+        label = _resolve_device_label(hass, did, entry_id)
         header = f"**{label}** (`{did}` -- `{model}`)"
         bullets = "\n".join(f"- `{path}`" for path in paths)
         sections.append(f"{header}\n{bullets}")
@@ -227,7 +235,7 @@ def _register_candidate_paths_issue(
         translation_key="candidate_paths",
         translation_placeholders={
             "count": count,
-            "details": _format_candidates(hass, by_device),
+            "details": _format_candidates(hass, by_device, entry_id),
         },
         data={"entry_id": entry_id},
     )
