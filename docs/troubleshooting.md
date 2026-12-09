@@ -232,12 +232,14 @@ name (such as `2.1.85`), or has an untranslated label in a foreign language.
 - **Uncatalogued trait.** The integration does not have a friendly label or
   type mapping for this wire path. A numeric name such as `2.1.85` means the
   catalogue lacks the entry. Run `aqara_lanlink.scan_device` and accept the
-  discovered trait, or add a manual entry via `overrides.py` -- see
-  [adding-device-support.md](adding-device-support.md).
+  discovered trait: accepted traits are stored in Home Assistant's
+  `.storage` folder and survive integration updates.
 
 - **Foreign-language label.** Labels sourced from a CN-region scrape may
-  appear in Chinese. These are fixable via `overrides.py` for the affected
-  model. See [adding-device-support.md](adding-device-support.md).
+  appear in Chinese. Please report the model so the label can be fixed in a
+  release. Do not edit the integration's own `overrides.py` files on your
+  install: every integration update replaces them. See
+  [overrides.md](overrides.md#local-customisation).
 
 ---
 

@@ -6,8 +6,10 @@ trait is mis-typed, or the desired Home Assistant entity type differs from
 what the automatic classifier picks. Each device-model package can correct
 this without a catalogue regeneration via its `overrides.py` file.
 
-This is a **maintainer / contributor** mechanism. End users don't normally
-edit these files; the changes ship in the integration.
+This is a **maintainer / contributor** mechanism: the files ship inside the
+integration and every integration update replaces them. Edit them in a fork
+and send a pull request. For changes on your own install, see
+[Local customisation](#local-customisation).
 
 See [catalogue-and-traits.md](catalogue-and-traits.md) for the data-model
 vocabulary used throughout this document (TraitSpec, wire paths, endpoints,
@@ -190,6 +192,19 @@ here, and a maintainer folds confirmed entries into the model's `data.json`
 `settings` block. See [adding-device-support.md](adding-device-support.md) for
 discovering the rid for a setting via the `scan_device` resource-ID discovery
 notification.
+
+## Local customisation
+
+Everything under `custom_components/aqara_lanlink/` is replaced when the
+integration is updated, so edits to a model's `overrides.py` on your install
+are lost on the next update. If you edited one, keep a copy outside that
+folder before updating.
+
+Changes that survive updates today:
+
+- Traits accepted through `aqara_lanlink.scan_device` are stored in
+  `.storage/aqara_lanlink.overlay` and are kept across updates.
+- Corrections contributed through a pull request ship to everyone.
 
 ## Limitations
 

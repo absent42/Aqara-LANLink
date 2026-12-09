@@ -6,7 +6,7 @@ The most common contribution to this integration is editing a device model's
 Device support is data-driven. Each supported model has a package under
 `custom_components/aqara_lanlink/device/models/<pkg>/` that contains three
 files: `data.json` (auto-generated from Aqara's V3 cloud spec, should not be hand edited), `overrides.py` (the hand-edited correction layer, preserved across
-regeneration), and a three-line `__init__.py` shim. The integration reads those
+catalogue regeneration but replaced on every integration update), and a three-line `__init__.py` shim. The integration reads those
 packages at startup and builds Home Assistant entities from the combined
 metadata.
 
@@ -62,7 +62,7 @@ generated entities.
 
 Run the `aqara_lanlink.scan_device` service against the device. The integration
 scans the Aqara V1 API cloud and raises a `scan_review` Repair flow where you can accept the missing traits. Once accepted, run `aqara_lanlink.export_overlay`; it posts a
-Persistent Notification with a ready-to-paste `TraitSpec` snippet. Paste that
+Persistent Notification with a ready-to-paste `TraitSpec` snippet. In your fork, paste that
 snippet into the model's `overrides.py`, test the trait and assess its usefullness and functionality. If the trait proves useful and works correctly open a PR.
 
 The landed artifact is the same as Situation A: an edit to `overrides.py`.
@@ -112,6 +112,9 @@ emits a ready-to-paste snippet with all required fields populated.
 
 The full field reference, valid `platform` values, `device_class` constraints,
 and worked examples are in [docs/overrides.md](docs/overrides.md).
+
+`overrides.py` ships with the integration and is replaced on every update.
+Edit it in your fork for a pull request, not on a running install.
 
 ---
 

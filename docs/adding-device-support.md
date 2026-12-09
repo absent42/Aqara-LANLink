@@ -12,6 +12,11 @@ For most contributors, the only file that ever changes is `overrides.py`. The
 requires Aqara developer credentials. Contributors do not run the generator;
 they improve the quality of what the generator produces.
 
+> **Edit `overrides.py` in a fork or repository checkout, never on a running
+> Home Assistant install.** Integration updates (HACS or manual) replace the
+> whole `custom_components/aqara_lanlink/` folder, so edits made there are
+> lost on the next update. See [overrides.md](overrides.md#local-customisation).
+
 ---
 
 ## Which situation am I in?
@@ -43,7 +48,8 @@ appearing in Home Assistant, but something about it is wrong: a label leaked
 through untranslated, a unit is incorrect, the entity type should be
 `binary_sensor` instead of `sensor`, or the `device_class` needs setting.
 
-The fix goes in the model's `overrides.py`. Locate the file at:
+The fix goes in the model's `overrides.py` in your fork of the repository.
+Locate the file at:
 
 ```
 custom_components/aqara_lanlink/device/models/<model_dir>/overrides.py
@@ -176,7 +182,7 @@ A Persistent Notification titled "Aqara LAN Link overlay export" appears (bell
 icon top-right, or Notifications in the sidebar). Its body is a Python block
 containing an `OVERRIDES` dict formatted for direct use in `overrides.py`.
 
-Copy the snippet and paste it into the model's
+Copy the snippet and, in your fork of the repository, paste it into the model's
 `custom_components/aqara_lanlink/device/models/<model_dir>/overrides.py`,
 inside the existing `OVERRIDES` dict. Adjust any labels, units, or platform
 values that still need polishing.
@@ -301,7 +307,7 @@ targets. A maintainer folds confirmed settings into the model's `data.json`
 1. Open (or link to) the New Device Support issue for the model you are
    improving. The issue gives reviewers context and lets others find the work.
 
-2. Edit the model's
+2. In your fork, edit the model's
    `custom_components/aqara_lanlink/device/models/<model_dir>/overrides.py`
    with your corrections or additions.
 
