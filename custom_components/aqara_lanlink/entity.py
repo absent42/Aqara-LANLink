@@ -7,7 +7,8 @@ entity base for its platform. The base class wires up:
   descriptor's `key` (descriptor-driven entities) or a caller-supplied
   `unique_id_suffix` (camera entities, which don't use descriptors).
 - A `DeviceInfo` block linking the entity's HA device to the parent hub
-  via `via_device`.
+  via `via_device_id` (or the legacy `via_device` on Home Assistant
+  versions that do not know `via_device_id` yet).
 - An `available` property reflecting `hub.connected`.
 - A descriptor-routing hook in `async_added_to_hass` that calls
   `device.register_entity(descriptor, self)` for descriptor-driven
@@ -20,12 +21,19 @@ import inspect
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity
 
 from .const import DOMAIN
 from .device.base import Device
 from .device.descriptors import AnyDescriptor
+
+# `via_device` is deprecated in favour of `via_device_id` and Home Assistant
+# raises on it when the registry call has no integration frame (e.g. camera
+# entities added from a core task). Older Home Assistant releases only know
+# `via_device`, so detect which one the installed core supports.
+_SUPPORTS_VIA_DEVICE_ID = "via_device_id" in DeviceInfo.__annotations__
 
 
 class AqaraEntity(Entity):
@@ -60,9 +68,10 @@ class AqaraEntity(Entity):
             self._attr_unique_id = f"{subentry.subentry_id}_{descriptor.key}"
         else:
             self._attr_unique_id = f"{subentry.subentry_id}_{unique_id_suffix}"
-        # Omit via_device when the entity's own device IS the hub (self-device
-        # entities). HA silently ignores a self-referential via_device, but
-        # including it is a code smell; skip it to keep the registry clean.
+        # Omit the hub link when the entity's own device IS the hub
+        # (self-device entities). HA silently ignores a self-referential
+        # link, but including it is a code smell; skip it to keep the
+        # registry clean.
         own_did = subentry.data["did"]
         device_info_kwargs: dict = {
             "identifiers": {(DOMAIN, own_did)},
@@ -70,9 +79,32 @@ class AqaraEntity(Entity):
             "manufacturer": device.MANUFACTURER,
             "model": device.MODEL,
         }
+        self._via_hub_did: str | None = None
         if own_did != hub.did:
-            device_info_kwargs["via_device"] = (DOMAIN, hub.did)
+            if _SUPPORTS_VIA_DEVICE_ID:
+                # Resolved to the hub's registry id in `device_info`, once
+                # `self.hass` is available.
+                self._via_hub_did = hub.did
+            else:
+                device_info_kwargs["via_device"] = (DOMAIN, hub.did)
         self._attr_device_info = DeviceInfo(**device_info_kwargs)
+
+    @property
+    def device_info(self) -> DeviceInfo | None:
+        """Device info, linked to the hub through `via_device_id`.
+
+        The hub device is registered in `async_setup_entry` before any
+        entity is added, so its registry id can be looked up here.
+        """
+        info = self._attr_device_info
+        if info is None or self._via_hub_did is None or self.hass is None:
+            return info
+        hub_device = dr.async_get(self.hass).async_get_device(
+            identifiers={(DOMAIN, self._via_hub_did)}
+        )
+        if hub_device is None:
+            return info
+        return DeviceInfo(**info, via_device_id=hub_device.id)
 
     @property
     def available(self) -> bool:

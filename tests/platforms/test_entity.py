@@ -5,10 +5,13 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 import pytest
+from homeassistant.helpers import device_registry as dr
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.aqara_lanlink.const import DOMAIN
 from custom_components.aqara_lanlink.device.attrs import AttrSpec
 from custom_components.aqara_lanlink.device.descriptors import SwitchDescriptor
+from custom_components.aqara_lanlink import entity as entity_module
 from custom_components.aqara_lanlink.entity import AqaraEntity
 
 from .conftest import make_device, make_hub, make_subentry
@@ -43,7 +46,74 @@ def test_descriptor_mode_device_info_links_via_hub():
     # HA Device card; model shows the Aqara model code (e.g. "lumi.light.agl003").
     assert info["name"] == "Test Device"
     assert info["model"] == "test.model.x"
-    assert info["via_device"] == (DOMAIN, "hub-did-001")
+    if entity_module._SUPPORTS_VIA_DEVICE_ID:
+        # Resolved to the hub's registry id once `hass` is set; never the
+        # deprecated tuple.
+        assert "via_device" not in info
+    else:
+        assert info["via_device"] == (DOMAIN, "hub-did-001")
+
+
+@pytest.mark.skipif(
+    not entity_module._SUPPORTS_VIA_DEVICE_ID,
+    reason="Home Assistant predates via_device_id",
+)
+async def test_device_info_links_via_hub_device_id(hass):
+    """With the hub registered, the device links to it by registry id."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    hub_device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, "hub-did-001")},
+    )
+    desc = _switch_descriptor()
+    hub = make_hub(did="hub-did-001")
+    subentry = make_subentry(did="dev-did-002")
+    device = make_device([desc], subentry=subentry)
+    entity = AqaraEntity(hub, device, subentry, desc)
+    entity.hass = hass
+    info = entity.device_info
+    assert info["via_device_id"] == hub_device.id
+    assert "via_device" not in info
+    assert info["identifiers"] == {(DOMAIN, "dev-did-002")}
+
+
+@pytest.mark.skipif(
+    not entity_module._SUPPORTS_VIA_DEVICE_ID,
+    reason="Home Assistant predates via_device_id",
+)
+async def test_device_info_registers_without_deprecated_via_device(hass):
+    """The info passes through the registry without the via_device error."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    reg = dr.async_get(hass)
+    hub_device = reg.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, "hub-did-001")},
+    )
+    hub = make_hub(did="hub-did-001")
+    subentry = make_subentry(did="cam-did-001")
+    device = make_device([], subentry=subentry)
+    entity = AqaraEntity(
+        hub, device, subentry, descriptor=None, unique_id_suffix="camera"
+    )
+    entity.hass = hass
+    created = reg.async_get_or_create(
+        config_entry_id=entry.entry_id, **entity.device_info
+    )
+    assert created.via_device_id == hub_device.id
+
+
+def test_self_device_entity_has_no_hub_link():
+    """An entity whose device IS the hub carries no hub link at all."""
+    desc = _switch_descriptor()
+    hub = make_hub(did="hub-did-001")
+    subentry = make_subentry(did="hub-did-001")
+    device = make_device([desc], subentry=subentry)
+    entity = AqaraEntity(hub, device, subentry, desc)
+    info = entity.device_info
+    assert "via_device" not in info
+    assert "via_device_id" not in info
 
 
 def test_camera_mode_uses_unique_id_suffix_when_descriptor_none():
